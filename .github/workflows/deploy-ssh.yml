@@ -84,7 +84,9 @@ jobs:
       - name: SSH — pull site-scraper + rebuild service site-scraper
         uses: appleboy/ssh-action@v1.2.5
         with:
-          host: ${{ secrets.SSH_HOST }}
+          # SSH_HOST est l'adresse Tailscale, injoignable depuis GitHub (dial tcp :22 i/o timeout).
+          # Même correctif que le workflow du backend : adresse publique du serveur.
+          host: email.targetmania.com
           username: ${{ secrets.SSH_USER }}
           key_path: ${{ steps.sshkey.outputs.key_path }}
           port: ${{ secrets.SSH_PORT || 22 }}
