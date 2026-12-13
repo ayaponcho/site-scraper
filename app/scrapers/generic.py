@@ -96,7 +96,8 @@ def _extract_insights_from_soup(soup: BeautifulSoup) -> str | None:
     return None
 
 
-async def fetch_html(url: str) -> str:
+async def fetch_html(url: str, guard=None) -> str:
+    """`guard` : fonction async appelée avant chaque requête, redirections comprises."""
     headers = {
         "User-Agent": settings.user_agent,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
@@ -114,6 +115,7 @@ async def fetch_html(url: str) -> str:
         follow_redirects=True,
         headers=headers,
         proxy=settings.scrape_http_proxy or None,
+        event_hooks={"request": [guard] if guard else []},
     ) as client:
         try:
             response = await client.get(url)

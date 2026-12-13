@@ -62,6 +62,14 @@ Pages :
 3. Migration : `backend/migrations/20260526_site_scraper.sql` sur la base `sendit`.
 4. Clone serveur : `git clone git@github.com:ayaponcho/site-scraper.git` au même niveau que `tgm-deploy`.
 
+## Audit d'une landing
+
+`POST /v1/analyze-url/audit` lit d'abord le HTML. S'il est presque vide (page construite en JavaScript),
+la page est ouverte dans Chromium sans fenêtre. L'audit reçoit tout le texte, titres et boutons compris.
+Page illisible : réponse 422, aucun audit n'est inventé. Adresses internes : réponse 400.
+
+En local hors Docker : `playwright install --only-shell chromium`.
+
 ## GitHub Actions
 
 | Workflow | Déclencheur | Rôle |

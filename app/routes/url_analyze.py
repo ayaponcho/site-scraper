@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.landing_audit import build_landing_audit
 from app.schemas import ArticleAnalysisOut
 from app.scrapers.analyze import analyze_article_page
+from app.scrapers.render import landing_text, load_landing_html
 
 router = APIRouter(tags=["analyze"])
 
@@ -26,8 +27,8 @@ def _validate_url(raw: str) -> str:
     return url
 
 
-async def _analyze_payload(url: str) -> dict:
-    payload = await analyze_article_page(url)
+async def _analyze_payload(url: str, html: str | None = None) -> dict:
+    payload = await analyze_article_page(url, html)
     analyzed_at = datetime.now(timezone.utc)
     fields = payload.get("fields") or []
     warnings = list(payload.get("warnings") or [])
@@ -61,8 +62,11 @@ async def analyze_url_audit(body: AnalyzeUrlAuditBody):
     if kind not in ("evergreen", "product", "service", "event"):
         kind = "service"
 
-    scrape = await _analyze_payload(url)
-    audit = await build_landing_audit(url, kind, scrape)
+    html = await load_landing_html(url)
+    scrape = await _analyze_payload(url, html)
+    # Une landing n'a pas de date de publication : cet avertissement ne concerne que les articles.
+    scrape["warnings"] = [w for w in scrape["warnings"] if "date de publication" not in w]
+    audit = await build_landing_audit(url, kind, scrape, landing_text(html))
     return {
         "analysis": ArticleAnalysisOut(**scrape),
         "audit": audit,

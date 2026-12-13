@@ -305,13 +305,14 @@ def _field(
     return row
 
 
-async def analyze_article_page(url: str) -> dict[str, Any]:
-    """Fetch and parse a single article URL; returns structured JSON for UI/API."""
+async def analyze_article_page(url: str, html: str | None = None) -> dict[str, Any]:
+    """Fetch (unless `html` is given) and parse a single article URL; returns structured JSON for UI/API."""
     warnings: list[str] = []
     http_status = 200
 
     try:
-        html = await fetch_html(url)
+        if html is None:
+            html = await fetch_html(url)
     except Exception as exc:
         logger.warning("Analyze fetch failed for %s: %s", url, exc)
         return {
