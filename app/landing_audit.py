@@ -29,8 +29,8 @@ Ton : direct, bienveillant, jamais vague. Le contenu fourni est le texte complet
 JSON strict uniquement :
 {
   "verdict": "2-3 phrases — lecture globale honnête",
-  "strengths": ["3 à 6 points forts observés dans le texte"],
-  "weaknesses": ["3 à 6 faiblesses / risques conversion / clarté"],
+  "strengths": [{"text": "1 à 2 phrases : le point fort et pourquoi il aide à convertir", "quotes": ["passage copié de la page"]}],
+  "weaknesses": [{"text": "1 à 2 phrases : ce qui gêne (conversion, clarté) et l'effet sur le visiteur", "quotes": ["passage copié de la page"]}],
   "growth_recommendations": ["4 à 8 actions concrètes priorisées (copy, preuve, CTA, structure, ICP)"],
   "linkedin_angle": "1 paragraphe : comment traduire cette page en ligne éditoriale LinkedIn sur la période",
   "suggested_offer_fields": {
@@ -43,6 +43,9 @@ JSON strict uniquement :
 
 Règles :
 - Français
+- strengths et weaknesses : 3 à 6 éléments chacun, en phrases complètes, jamais un simple titre
+- quotes : 1 ou 2 passages de la page qui montrent le point, copiés mot pour mot depuis une seule ligne du contenu, sans le repère [H1], [bouton]… De 3 à 20 mots. Ne corrige rien, ne reformule pas, n'abrège pas
+- Pour un élément manquant, cite le passage où il devrait se trouver
 - Ne dis qu'un élément manque (CTA, preuve, offre, texte) que s'il est vraiment absent du contenu fourni. Les [bouton] sont les CTA
 - Tu ne vois ni les images ni la mise en page : n'en parle pas
 - Pas de CTA générique inventé type « DM MISSION » sauf s'il est explicitement sur la page
@@ -106,7 +109,55 @@ def _extract_json(raw: str) -> dict[str, Any] | None:
     return None
 
 
-def _normalize_audit(data: dict[str, Any]) -> dict[str, Any]:
+MAX_QUOTES = 2
+MAX_QUOTE_CHARS = 200
+_SAME_CHARS = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
+
+
+def _comparable(text: str) -> str:
+    """Même longueur que l'entrée : une position trouvée ici vaut aussi dans le texte d'origine."""
+    return "".join(c.lower() if len(c.lower()) == 1 else c for c in text.translate(_SAME_CHARS))
+
+
+def _find_quote(raw: Any, page_lines: list[str]) -> str | None:
+    """Passage tel qu'il est écrit sur la page. `None` si le modèle l'a inventé ou reformulé."""
+    quote = re.sub(r"^\s*\[[^\]]{1,10}\]\s*", "", str(raw or ""))
+    quote = re.sub(r"\s+", " ", quote).strip(" .…«»\"'“”‘’")
+    if len(quote) < 3:
+        return None
+    wanted = _comparable(quote)
+    for line in page_lines:
+        at = _comparable(line).find(wanted)
+        if at < 0:
+            continue
+        found = line[at : at + len(wanted)]
+        if len(found) > MAX_QUOTE_CHARS:
+            found = found[:MAX_QUOTE_CHARS].rsplit(" ", 1)[0]
+        return found
+    return None
+
+
+def _norm_points(raw: Any, page_lines: list[str], max_items: int = 8) -> tuple[list[str], list[list[str]]]:
+    """Textes, et pour chacun ses passages vérifiés sur la page (liste vide si aucun)."""
+    texts: list[str] = []
+    references: list[list[str]] = []
+    for item in raw if isinstance(raw, list) else []:
+        point = item if isinstance(item, dict) else {"text": item}
+        text = str(point.get("text") or "").strip()
+        if not text:
+            continue
+        quotes = point.get("quotes")
+        found = [_find_quote(q, page_lines) for q in (quotes if isinstance(quotes, list) else [])]
+        texts.append(text)
+        references.append(list(dict.fromkeys(q for q in found if q))[:MAX_QUOTES])
+    return texts[:max_items], references[:max_items]
+
+
+def _normalize_audit(data: dict[str, Any], page_text: str = "") -> dict[str, Any]:
+    page_lines = [re.sub(r"^\[[^\]]+\] ", "", line) for line in page_text.splitlines()]
+    strengths, strength_refs = _norm_points(data.get("strengths"), page_lines)
+    weaknesses, weakness_refs = _norm_points(data.get("weaknesses"), page_lines)
+
     def norm_list(key: str, max_items: int = 8) -> list[str]:
         raw = data.get(key)
         if not isinstance(raw, list):
@@ -123,8 +174,10 @@ def _normalize_audit(data: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "verdict": str(data.get("verdict") or "").strip()[:2000],
-        "strengths": norm_list("strengths"),
-        "weaknesses": norm_list("weaknesses"),
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        # Même ordre que les deux listes ci-dessus.
+        "references": {"strengths": strength_refs, "weaknesses": weakness_refs},
         "growth_recommendations": norm_list("growth_recommendations", 10),
         "linkedin_angle": str(data.get("linkedin_angle") or "").strip()[:2000],
         "suggested_offer_fields": offer,
@@ -222,7 +275,7 @@ async def _call_openai(user_prompt: str) -> dict[str, Any] | None:
                 json={
                     "model": model,
                     "temperature": 0.45,
-                    "max_tokens": 2200,
+                    "max_tokens": 3200,
                     "response_format": {"type": "json_object"},
                     "messages": [
                         {"role": "system", "content": AUDIT_SYSTEM},
@@ -248,5 +301,5 @@ async def build_landing_audit(
     user_prompt = _build_user_prompt(url, kind, analysis, page_text)
     llm = await _call_openai(user_prompt)
     if llm:
-        return _normalize_audit(llm)
+        return _normalize_audit(llm, page_text)
     return _heuristic_audit(url, kind, analysis)
