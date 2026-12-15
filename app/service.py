@@ -190,9 +190,15 @@ def list_articles(
 
     kw_clean = (keyword or "").strip()
     if kw_clean:
-        clauses.append("(a.title ILIKE %s OR COALESCE(a.insights, '') ILIKE %s)")
+        # Hors RSS, les mots-clés d'une source servent de catégorie (ex. « recrutement »).
+        clauses.append(
+            """(a.title ILIKE %s OR COALESCE(a.insights, '') ILIKE %s
+                OR (s.scraper_type <> 'rss' AND EXISTS (
+                    SELECT 1 FROM jsonb_array_elements_text(s.keywords) k
+                    WHERE lower(k) = lower(%s))))"""
+        )
         like_kw = f"%{kw_clean}%"
-        params.extend([like_kw, like_kw])
+        params.extend([like_kw, like_kw, kw_clean])
 
     if has_analysis is True:
         clauses.append("a.analysis_json IS NOT NULL")
