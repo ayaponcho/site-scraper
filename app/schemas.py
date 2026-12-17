@@ -58,6 +58,10 @@ class ExtensionUrlCreate(BaseModel):
     site_id: int | None = None
 
 
+class ExtensionUrlRead(BaseModel):
+    url: HttpUrl
+
+
 class SiteUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     url: HttpUrl | None = None

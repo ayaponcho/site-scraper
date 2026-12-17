@@ -1,4 +1,5 @@
 from app.db import db_cursor
+from app.url_utils import page_key
 
 
 def list_pending(limit: int = 50) -> list[dict]:
@@ -33,6 +34,22 @@ def add(url: str, site_id: int | None) -> dict:
             (url, site_id),
         )
         return dict(cur.fetchone())
+
+
+def mark_read(url: str) -> list[int]:
+    """Page enregistrée par l'extension : elle sort de la liste et ses sources deviennent « Traitée »."""
+    key = page_key(url)
+    with db_cursor() as cur:
+        cur.execute("SELECT id, url FROM scraper_sites")
+        site_ids = [row["id"] for row in cur.fetchall() if page_key(row["url"]) == key]
+        cur.execute("SELECT id, url FROM scraper_extension_urls WHERE done_at IS NULL")
+        url_ids = [row["id"] for row in cur.fetchall() if page_key(row["url"]) == key]
+        cur.execute(
+            "UPDATE scraper_sites SET last_scraped_at = NOW(), updated_at = NOW() WHERE id = ANY(%s)",
+            (site_ids,),
+        )
+        cur.execute("UPDATE scraper_extension_urls SET done_at = NOW() WHERE id = ANY(%s)", (url_ids,))
+    return site_ids
 
 
 def mark_done(url_id: int) -> bool:

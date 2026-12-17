@@ -13,7 +13,7 @@ from app import service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.9"
+APP_VERSION = "0.3.10"
 
 app = FastAPI(
     title="Site Scraper API",

@@ -1,3 +1,4 @@
+import re
 from urllib.parse import unquote, urlparse
 
 
@@ -10,3 +11,20 @@ def canonical_article_url(url: str) -> str:
         host = host[4:]
     path = unquote(parsed.path.rstrip("/"))
     return f"{scheme}://{host}{path}"
+
+
+def page_key(url: str) -> str:
+    """Même page malgré le sous-domaine, les paramètres de suivi ou le slash final.
+
+    Même règle que `clePageCollecte` dans l'extension Chrome (presalesOverlayWidget.js).
+    """
+    parsed = urlparse(url.strip())
+    host = re.sub(r"^www\.", "", (parsed.hostname or "").lower())
+    host = re.sub(r"^.+\.(?=linkedin\.com$)", "", host)
+    path = unquote(parsed.path)
+    offre = re.search(r"/jobs/view/(?:[^/]*-)?(\d+)", path)
+    if host == "linkedin.com" and offre:
+        return f"{host}/jobs/view/{offre[1]}"
+    # Une liste ou une recherche n'est la même page qu'avec les mêmes paramètres.
+    liste = re.search(r"/(search|search-results|matches)\b", path)
+    return host + path.rstrip("/") + (f"?{parsed.query}" if liste and parsed.query else "")

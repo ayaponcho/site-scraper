@@ -1,9 +1,12 @@
+from contextlib import nullcontext
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import extension_urls
 from app.auth import exiger_session
 from app.main import app
+from app.url_utils import page_key
 
 client = TestClient(app)
 
@@ -32,3 +35,35 @@ def test_marque_lue(monkeypatch):
     monkeypatch.setattr(extension_urls, "mark_done", lambda url_id: url_id == 1)
     assert client.post("/v1/extension-urls/1/done").status_code == 200
     assert client.post("/v1/extension-urls/2/done").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "meme"),
+    [
+        ("https://www.collective.work/jobs/fr/dev-v3i2", "https://collective.work/jobs/fr/dev-v3i2/?utm_source=x", True),
+        ("https://fr.linkedin.com/jobs/view/dev-python-at-acme-4012", "https://www.linkedin.com/jobs/view/4012/?trk=x", True),
+        ("https://www.collective.work/jobs/fr/dev-v3i2", "https://www.collective.work/jobs/fr/dev-v3i3", False),
+        ("https://www.linkedin.com/jobs/search/?keywords=a", "https://www.linkedin.com/jobs/search/?keywords=b", False),
+        ("https://notlinkedin.com/jobs/view/4012", "https://www.linkedin.com/jobs/view/4012", False),
+    ],
+)
+def test_meme_page(a, b, meme):
+    assert (page_key(a) == page_key(b)) is meme
+
+
+def test_page_enregistree_traite_la_source(monkeypatch):
+    requetes = []
+
+    class Curseur:
+        def execute(self, sql, params=None):
+            requetes.append((sql, params))
+
+        def fetchall(self):
+            if "scraper_sites" in requetes[-1][0]:
+                return [{"id": 40, "url": "https://www.collective.work/jobs/fr/dev"}, {"id": 41, "url": "https://autre.example/"}]
+            return [{"id": 7, "url": "https://collective.work/jobs/fr/dev/"}, {"id": 8, "url": "https://autre.example/"}]
+
+    monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
+    r = client.post("/v1/extension-urls/read", json={"url": "https://www.collective.work/jobs/fr/dev?utm=1"})
+    assert r.json() == {"site_ids": [40]}
+    assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([40],), ([7],)]
