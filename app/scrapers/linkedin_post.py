@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from app.scrapers.base import ScrapedArticle
 from app.scrapers.generic import fetch_html
+from app.scrapers.linkedin_links import extract_post_links
 
 POST_PATHS = ("/posts/", "/feed/update/")
 # 999 : code maison de LinkedIn pour les requêtes automatisées.
@@ -80,6 +81,7 @@ def parse_linkedin_post(html: str, url: str) -> ScrapedArticle:
         url=url,
         insights=texte,
         published_at=_parse_date(post.get("datePublished")),
+        links=extract_post_links(html),
     )
 
 

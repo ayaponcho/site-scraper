@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 
@@ -8,3 +8,5 @@ class ScrapedArticle:
     url: str
     insights: str | None = None
     published_at: datetime | None = None
+    # URL citées dans le contenu, à ajouter comme nouvelles sources.
+    links: list[str] = field(default_factory=list)

@@ -10,7 +10,9 @@ from app.llm_key_points import extract_key_points, normalize_key_points
 from app.scrapers.base import ScrapedArticle
 from app.scrapers.gartner import scrape_gartner_listing
 from app.scrapers.generic import scrape_generic_listing
+from app.scrapers.linkedin_links import cle_url, nom_source
 from app.scrapers.linkedin_post import is_linkedin_post, scrape_linkedin_post
+from app.scrapers.render import is_public_url
 from app.scrapers.rss import scrape_rss_feed
 from app.url_utils import canonical_article_url
 
@@ -54,6 +56,7 @@ def _row_to_site(row: dict) -> dict:
         "last_scraped_at": row["last_scraped_at"],
         "created_at": row["created_at"],
         "article_count": row.get("article_count", 0),
+        "parent_site_id": row.get("parent_site_id"),
         "keywords": _normalize_keywords(row.get("keywords")),
         "keywords_mode": mode,
     }
@@ -276,6 +279,33 @@ async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[Scraped
     return await scrape_generic_listing(list_url, fetch_insights=fetch_insights)
 
 
+async def _add_linked_sources(site: dict, articles: list[ScrapedArticle]) -> int:
+    """Ajoute les URL citées par une source, avec ses mots-clés. Rend le nombre d'ajouts."""
+    # Liens écrits par des tiers, que le serveur ouvrira : jamais d'adresse interne.
+    urls = [url for article in articles for url in article.links if await is_public_url(url)]
+    if not urls:
+        return 0
+
+    added = 0
+    with db_cursor() as cur:
+        cur.execute("SELECT url FROM scraper_sites")
+        connues = {cle_url(row["url"]) for row in cur.fetchall()}
+        for url in urls:
+            if cle_url(url) in connues:
+                continue
+            connues.add(cle_url(url))
+            cur.execute(
+                """
+                INSERT INTO scraper_sites (name, url, scraper_type, keywords, parent_site_id)
+                VALUES (%s, %s, 'generic', %s, %s)
+                ON CONFLICT (url) DO NOTHING
+                """,
+                (nom_source(url), url, psycopg2.extras.Json(site["keywords"]), site["id"]),
+            )
+            added += cur.rowcount
+    return added
+
+
 def _upsert_articles(site_id: int, articles: list[ScrapedArticle]) -> tuple[int, int]:
     new_count = 0
     updated_count = 0
@@ -405,12 +435,15 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
         raise ValueError("Site not found")
 
     articles = await _scrape_site_listing(site, fetch_insights=fetch_insights)
+    # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.
+    new_sources = await _add_linked_sources(site, articles)
     new_count, updated_count = _upsert_articles(site_id, articles)
     return {
         "site_id": site_id,
         "new_articles": new_count,
         "updated_articles": updated_count,
         "total_found": len(articles),
+        "new_sources": new_sources,
     }
 
 

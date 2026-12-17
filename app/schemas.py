@@ -99,6 +99,7 @@ class SiteOut(BaseModel):
     last_scraped_at: datetime | None
     created_at: datetime
     article_count: int = 0
+    parent_site_id: int | None = None
     keywords: list[str] = Field(default_factory=list)
     keywords_mode: KeywordsMode = "any"
 
@@ -120,6 +121,7 @@ class ScrapeResult(BaseModel):
     new_articles: int
     updated_articles: int
     total_found: int
+    new_sources: int = 0
 
 
 class AnalysisFieldOut(BaseModel):
