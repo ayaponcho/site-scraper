@@ -7,6 +7,38 @@ from app.url_utils import page_key
 
 logger = logging.getLogger(__name__)
 
+# Copie de backend/migrations/20261217_scraper_extension_urls.sql, sans effet si la table existe.
+TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS public.scraper_extension_urls (
+  id SERIAL PRIMARY KEY,
+  url TEXT NOT NULL UNIQUE,
+  site_id INTEGER REFERENCES public.scraper_sites(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  done_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_scraper_extension_urls_a_lire
+  ON public.scraper_extension_urls (created_at DESC)
+  WHERE done_at IS NULL;
+"""
+
+
+def ensure_table() -> None:
+    """Au démarrage. Un échec ne doit pas empêcher le reste de l'API de répondre."""
+    try:
+        with db_cursor() as cur:
+            cur.execute(TABLE_SQL)
+    except Exception:
+        logger.exception("Table scraper_extension_urls non créée")
+
+
+def table_ready() -> bool:
+    try:
+        with db_cursor() as cur:
+            cur.execute("SELECT to_regclass('public.scraper_extension_urls') IS NOT NULL AS ok")
+            return bool(cur.fetchone()["ok"])
+    except Exception:
+        return False
+
 
 def list_pending(limit: int = 50) -> list[dict]:
     with db_cursor() as cur:

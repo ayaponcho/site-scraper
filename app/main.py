@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,16 +10,25 @@ from app.config import settings
 from app.db import check_db
 from app.routes import articles, extension_urls, sites, url_analyze
 from app.scrape_errors import rethrow_as_http
+from app import extension_urls as collecte
 from app import service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.12"
+APP_VERSION = "0.3.13"
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    collecte.ensure_table()
+    yield
+
 
 app = FastAPI(
     title="Site Scraper API",
     description="Scraping de sites d'insights (Gartner, etc.) — prototype",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
@@ -80,7 +90,7 @@ app.include_router(url_analyze.router, prefix="/v1", dependencies=SESSION)
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "database": check_db(), "version": APP_VERSION}
+    return {"status": "ok", "database": check_db(), "collecte": collecte.table_ready(), "version": APP_VERSION}
 
 
 @app.post("/v1/scrape-all", dependencies=SESSION)

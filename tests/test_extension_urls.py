@@ -94,3 +94,12 @@ def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
     assert extension_urls.mark_read("https://www.collective.work/jobs/fr/dev") == [40]
     assert requetes[-1][1] == ([40],)
+
+
+def test_l_api_demarre_meme_sans_base(monkeypatch):
+    def panne():
+        raise RuntimeError("base injoignable")
+
+    monkeypatch.setattr(extension_urls, "db_cursor", panne)
+    with TestClient(app) as demarree:
+        assert demarree.get("/health").json()["collecte"] is False
