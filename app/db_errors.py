@@ -5,7 +5,8 @@ _MIGRATION_HINT = (
     "Appliquez les migrations backend : "
     "migrations/20260526_site_scraper.sql puis "
     "migrations/20260867_scraper_sites_rss_keywords.sql "
-    "(tables scraper_sites / scraper_articles + keywords RSS)."
+    "(tables scraper_sites / scraper_articles + keywords RSS) et "
+    "migrations/20261217_scraper_extension_urls.sql (collecte par l'extension Chrome)."
 )
 
 

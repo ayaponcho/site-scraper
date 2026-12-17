@@ -7,13 +7,13 @@ from fastapi.responses import JSONResponse
 from app.auth import exiger_session
 from app.config import settings
 from app.db import check_db
-from app.routes import articles, sites, url_analyze
+from app.routes import articles, extension_urls, sites, url_analyze
 from app.scrape_errors import rethrow_as_http
 from app import service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.8"
+APP_VERSION = "0.3.9"
 
 app = FastAPI(
     title="Site Scraper API",
@@ -74,6 +74,7 @@ SESSION = [Depends(exiger_session)]
 
 app.include_router(sites.router, prefix="/v1", dependencies=SESSION)
 app.include_router(articles.router, prefix="/v1", dependencies=SESSION)
+app.include_router(extension_urls.router, prefix="/v1", dependencies=SESSION)
 app.include_router(url_analyze.router, prefix="/v1", dependencies=SESSION)
 
 

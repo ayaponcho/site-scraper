@@ -53,6 +53,11 @@ class SiteCreate(BaseModel):
         return self
 
 
+class ExtensionUrlCreate(BaseModel):
+    url: HttpUrl
+    site_id: int | None = None
+
+
 class SiteUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     url: HttpUrl | None = None
