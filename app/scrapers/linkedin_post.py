@@ -53,6 +53,23 @@ def _meta(soup: BeautifulSoup, name: str) -> str:
     return str(tag.get("content") or "").strip() if tag else ""
 
 
+def _auteur(post: dict) -> dict[str, str] | None:
+    """Personne seulement : une page entreprise n'est pas un contact."""
+    brut = post.get("author")
+    if not isinstance(brut, dict):
+        return None
+    nom = re.sub(r"\s+", " ", str(brut.get("name") or "")).strip()
+    try:
+        parsed = urlparse(str(brut.get("url") or "").strip())
+        hote = (parsed.hostname or "").lower()
+    except ValueError:
+        return None
+    profil = re.match(r"^/in/([^/]+)", parsed.path)
+    if not nom or not profil or (hote != "linkedin.com" and not hote.endswith(".linkedin.com")):
+        return None
+    return {"name": nom[:200], "url": f"https://www.linkedin.com/in/{profil.group(1)}"}
+
+
 def _parse_date(raw) -> datetime | None:
     try:
         return date_parser.isoparse(raw) if isinstance(raw, str) else None
@@ -82,6 +99,7 @@ def parse_linkedin_post(html: str, url: str) -> ScrapedArticle:
         insights=texte,
         published_at=_parse_date(post.get("datePublished")),
         links=extract_post_links(html),
+        author=_auteur(post),
     )
 
 

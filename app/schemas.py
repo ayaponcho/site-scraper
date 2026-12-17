@@ -116,12 +116,19 @@ class ArticleOut(BaseModel):
     analysis_json: dict[str, Any] | None = None
 
 
+class AuthorOut(BaseModel):
+    name: str
+    url: str
+
+
 class ScrapeResult(BaseModel):
     site_id: int
     new_articles: int
     updated_articles: int
     total_found: int
     new_sources: int = 0
+    # Auteur du post LinkedIn lu, non enregistré ici.
+    author: AuthorOut | None = None
 
 
 class AnalysisFieldOut(BaseModel):

@@ -444,6 +444,7 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
         "updated_articles": updated_count,
         "total_found": len(articles),
         "new_sources": new_sources,
+        "author": next((a.author for a in articles if a.author), None),
     }
 
 
