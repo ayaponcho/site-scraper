@@ -2,6 +2,7 @@ from contextlib import nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg2.errors import UndefinedTable
 
 from app import extension_urls
 from app.auth import exiger_session
@@ -67,3 +68,20 @@ def test_page_enregistree_traite_la_source(monkeypatch):
     r = client.post("/v1/extension-urls/read", json={"url": "https://www.collective.work/jobs/fr/dev?utm=1"})
     assert r.json() == {"site_ids": [40]}
     assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([40],), ([7],)]
+
+
+def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):
+    requetes = []
+
+    class Curseur:
+        def execute(self, sql, params=None):
+            if "scraper_extension_urls" in sql:
+                raise UndefinedTable("relation absente")
+            requetes.append((sql, params))
+
+        def fetchall(self):
+            return [{"id": 40, "url": "https://www.collective.work/jobs/fr/dev"}]
+
+    monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
+    assert extension_urls.mark_read("https://www.collective.work/jobs/fr/dev") == [40]
+    assert requetes[-1][1] == ([40],)
