@@ -8,20 +8,22 @@ from fastapi.responses import JSONResponse
 from app.auth import exiger_session
 from app.config import settings
 from app.db import check_db
-from app.routes import articles, extension_urls, sites, url_analyze
+from app.routes import articles, cron as cron_routes, extension_urls, sites, url_analyze
 from app.scrape_errors import rethrow_as_http
 from app import extension_urls as collecte
-from app import service
+from app import cron, service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.14"
+APP_VERSION = "0.3.15"
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     collecte.ensure_table()
+    cron.demarrer()
     yield
+    await cron.arreter()
 
 
 app = FastAPI(
@@ -86,6 +88,7 @@ app.include_router(sites.router, prefix="/v1", dependencies=SESSION)
 app.include_router(articles.router, prefix="/v1", dependencies=SESSION)
 app.include_router(extension_urls.router, prefix="/v1", dependencies=SESSION)
 app.include_router(url_analyze.router, prefix="/v1", dependencies=SESSION)
+app.include_router(cron_routes.router, prefix="/v1", dependencies=SESSION)
 
 
 @app.get("/health")
