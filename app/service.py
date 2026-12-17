@@ -10,6 +10,7 @@ from app.llm_key_points import extract_key_points, normalize_key_points
 from app.scrapers.base import ScrapedArticle
 from app.scrapers.gartner import scrape_gartner_listing
 from app.scrapers.generic import scrape_generic_listing
+from app.scrapers.linkedin_post import is_linkedin_post, scrape_linkedin_post
 from app.scrapers.rss import scrape_rss_feed
 from app.url_utils import canonical_article_url
 
@@ -264,6 +265,8 @@ async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[Scraped
         )
     if scraper_type == "gartner" or "gartner.com" in list_url:
         return await scrape_gartner_listing(list_url, fetch_insights=fetch_insights)
+    if is_linkedin_post(list_url):
+        return await scrape_linkedin_post(list_url)
     return await scrape_generic_listing(list_url, fetch_insights=fetch_insights)
 
 
