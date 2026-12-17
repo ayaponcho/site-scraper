@@ -111,7 +111,7 @@ def test_un_refus_ne_marque_pas_la_source_traitee(monkeypatch):
 
     monkeypatch.setattr(linkedin_post, "fetch_html", connexion)
     monkeypatch.setattr(service, "get_site", lambda _id: {"scraper_type": "generic", "url": URL})
-    monkeypatch.setattr(service, "_upsert_articles", lambda *a: ecritures.append(a) or (0, 0))
+    monkeypatch.setattr(service, "enregistrer_articles", lambda *a: ecritures.append(a) or (0, 0))
     with pytest.raises(HTTPException):
         asyncio.run(service.scrape_site(1))
     assert ecritures == []

@@ -69,13 +69,13 @@ def test_page_enregistree_traite_la_source(monkeypatch):
 
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
     r = client.post("/v1/extension-urls/read", json={"url": "https://www.collective.work/jobs/fr/dev?utm=1"})
-    assert r.json() == {"site_ids": [40]}
+    assert r.json()["site_ids"] == [40]
     assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([40],), ([7],)]
 
     # Adresse redirigée : l'id de la source suffit.
     requetes.clear()
     r = client.post("/v1/extension-urls/read", json={"url": "https://autre.example/nouvelle", "site_id": 41})
-    assert r.json() == {"site_ids": [41]}
+    assert r.json()["site_ids"] == [41]
     assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([41],), ([8],)]
 
 
@@ -92,7 +92,7 @@ def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):
             return [{"id": 40, "url": "https://www.collective.work/jobs/fr/dev"}]
 
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
-    assert extension_urls.mark_read("https://www.collective.work/jobs/fr/dev") == [40]
+    assert extension_urls.mark_read("https://www.collective.work/jobs/fr/dev")["site_ids"] == [40]
     assert requetes[-1][1] == ([40],)
 
 
@@ -103,3 +103,42 @@ def test_l_api_demarre_meme_sans_base(monkeypatch):
     monkeypatch.setattr(extension_urls, "db_cursor", panne)
     with TestClient(app) as demarree:
         assert demarree.get("/health").json()["collecte"] is False
+
+
+OFFRE = {
+    "title": "Dev <b>Python</b>", "company": "Inspiire", "location": "Paris", "rate": "500 €/j",
+    "contract": "Freelance", "need": "Le besoin\n- API <script>x</script>" + "a" * 30000,
+}
+
+
+@pytest.mark.parametrize("connue", [True, False])
+def test_offre_devient_l_article_de_la_source(monkeypatch, connue):
+    requetes, articles = [], []
+
+    class Curseur:
+        def execute(self, sql, params=None):
+            requetes.append(sql)
+
+        def fetchall(self):
+            lu = "scraper_sites" in requetes[-1] and connue
+            return [{"id": 40, "url": "https://www.collective.work/jobs/fr/dev"}] if lu else []
+
+        def fetchone(self):
+            return {"id": 50, "url": "https://www.collective.work/jobs/fr/dev"}
+
+    monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
+    monkeypatch.setattr(extension_urls.service, "enregistrer_articles", lambda i, a: articles.append((i, a[0])))
+    r = client.post("/v1/extension-urls/read", json={"url": "https://collective.work/jobs/fr/dev/", "offer": OFFRE})
+    assert r.json() == {"site_ids": [40 if connue else 50], "article": True, "source_added": not connue}
+    [(site_id, article)] = articles
+    assert site_id == (40 if connue else 50)
+    assert (article.title, article.url) == ("Dev Python", "https://www.collective.work/jobs/fr/dev")
+    assert article.insights.startswith(
+        "Entreprise : Inspiire\nLieu : Paris\nTarif : 500 €/j\nContrat : Freelance\n\nLe besoin\n- API x"
+    )
+    assert len(article.insights) < 20200
+
+
+def test_offre_sans_titre_refusee():
+    r = client.post("/v1/extension-urls/read", json={"url": "https://a.example/1", "offer": {"title": "<b></b> "}})
+    assert r.status_code == 422

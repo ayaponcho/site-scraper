@@ -306,7 +306,7 @@ async def _add_linked_sources(site: dict, articles: list[ScrapedArticle]) -> int
     return added
 
 
-def _upsert_articles(site_id: int, articles: list[ScrapedArticle]) -> tuple[int, int]:
+def enregistrer_articles(site_id: int, articles: list[ScrapedArticle]) -> tuple[int, int]:
     new_count = 0
     updated_count = 0
     now = datetime.now(timezone.utc)
@@ -437,7 +437,7 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
     articles = await _scrape_site_listing(site, fetch_insights=fetch_insights)
     # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.
     new_sources = await _add_linked_sources(site, articles)
-    new_count, updated_count = _upsert_articles(site_id, articles)
+    new_count, updated_count = enregistrer_articles(site_id, articles)
     return {
         "site_id": site_id,
         "new_articles": new_count,

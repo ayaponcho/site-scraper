@@ -43,7 +43,7 @@ def test_le_scrape_rend_l_auteur(monkeypatch):
     monkeypatch.setattr(service, "get_site", lambda _id: {"url": URL})
     monkeypatch.setattr(service, "_scrape_site_listing", lecture)
     monkeypatch.setattr(service, "_add_linked_sources", liens)
-    monkeypatch.setattr(service, "_upsert_articles", lambda *a: (1, 0))
+    monkeypatch.setattr(service, "enregistrer_articles", lambda *a: (1, 0))
     resultat = ScrapeResult(**asyncio.run(service.scrape_site(1)))
     assert resultat.author.model_dump() == CAMILLE
     assert resultat.new_sources == 1

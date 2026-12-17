@@ -2,7 +2,11 @@ import logging
 
 from psycopg2.errors import UndefinedTable
 
+from app import service
 from app.db import db_cursor
+from app.schemas import OffreLue
+from app.scrapers.base import ScrapedArticle
+from app.scrapers.linkedin_links import nom_source
 from app.url_utils import page_key
 
 logger = logging.getLogger(__name__)
@@ -74,16 +78,51 @@ def add(url: str, site_id: int | None) -> dict:
         return dict(cur.fetchone())
 
 
-def mark_read(url: str, site_id: int | None = None) -> list[int]:
-    """Page enregistrée par l'extension : elle sort de la liste et ses sources deviennent « Traitée »."""
+def _resume(offre: OffreLue) -> str | None:
+    lignes = [
+        ("Entreprise", offre.company),
+        ("Lieu", offre.location),
+        ("Mode de travail", offre.workplace),
+        ("Tarif", offre.rate),
+        ("Contrat", offre.contract),
+        ("Compétences", offre.skills),
+    ]
+    faits = "\n".join(f"{nom} : {valeur}" for nom, valeur in lignes if valeur)
+    return "\n\n".join(bloc for bloc in (faits, offre.need) if bloc) or None
+
+
+def mark_read(url: str, site_id: int | None = None, offre: OffreLue | None = None) -> dict:
+    """Page enregistrée par l'extension : elle sort de la liste et ses sources deviennent « Traitée ».
+
+    Avec une offre, son contenu devient l'article de la source, ajoutée si elle manque.
+    """
     key = page_key(url)
+    source_ajoutee = False
     with db_cursor() as cur:
         cur.execute("SELECT id, url FROM scraper_sites")
-        site_ids = [row["id"] for row in cur.fetchall() if row["id"] == site_id or page_key(row["url"]) == key]
-        cur.execute(
-            "UPDATE scraper_sites SET last_scraped_at = NOW(), updated_at = NOW() WHERE id = ANY(%s)",
-            (site_ids,),
-        )
+        sources = [row for row in cur.fetchall() if row["id"] == site_id or page_key(row["url"]) == key]
+        if offre and not sources:
+            cur.execute(
+                """
+                INSERT INTO scraper_sites (name, url, scraper_type) VALUES (%s, %s, 'generic')
+                ON CONFLICT (url) DO UPDATE SET updated_at = NOW()
+                RETURNING id, url
+                """,
+                (nom_source(url), url),
+            )
+            sources = [cur.fetchone()]
+            source_ajoutee = True
+        site_ids = [row["id"] for row in sources]
+        if not offre:
+            cur.execute(
+                "UPDATE scraper_sites SET last_scraped_at = NOW(), updated_at = NOW() WHERE id = ANY(%s)",
+                (site_ids,),
+            )
+    if offre:
+        # L'adresse de la source, pas celle de la page : un second clic retrouve le même article.
+        for source in sources:
+            article = ScrapedArticle(title=offre.title, url=source["url"], insights=_resume(offre))
+            service.enregistrer_articles(source["id"], [article])
     # Transaction à part : sans la table de collecte, la source est quand même traitée.
     try:
         with db_cursor() as cur:
@@ -96,7 +135,7 @@ def mark_read(url: str, site_id: int | None = None) -> list[int]:
             cur.execute("UPDATE scraper_extension_urls SET done_at = NOW() WHERE id = ANY(%s)", (url_ids,))
     except UndefinedTable:
         logger.warning("Table scraper_extension_urls absente : migration 20261217 à appliquer")
-    return site_ids
+    return {"site_ids": site_ids, "article": offre is not None, "source_added": source_ajoutee}
 
 
 def mark_done(url_id: int) -> bool:

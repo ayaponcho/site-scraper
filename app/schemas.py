@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
+from pydantic import BaseModel, Field, HttpUrl, ValidationInfo, field_validator, model_validator
 
 
 ScraperType = Literal["generic", "gartner", "rss"]
@@ -58,10 +59,34 @@ class ExtensionUrlCreate(BaseModel):
     site_id: int | None = None
 
 
+_BALISE = re.compile(r"</?[a-zA-Z][^<>]*>|\x00")
+
+
+class OffreLue(BaseModel):
+    """Offre lue par l'extension. Texte venu d'une page tierce : sans balise et coupé."""
+
+    title: str = Field(min_length=1)
+    company: str = ""
+    location: str = ""
+    workplace: str = ""
+    rate: str = ""
+    contract: str = ""
+    skills: str = ""
+    need: str = ""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def nettoyer(cls, v: Any, info: ValidationInfo) -> str:
+        limite = 20000 if info.field_name == "need" else 300
+        return _BALISE.sub("", str(v or ""))[:limite].strip()
+
+
 class ExtensionUrlRead(BaseModel):
     url: HttpUrl
     # Source ouverte depuis /tools/veille : sûre même si le site a redirigé.
     site_id: int | None = None
+    # Absente pour une liste d'offres ou une page entreprise.
+    offer: OffreLue | None = None
 
 
 class SiteUpdate(BaseModel):

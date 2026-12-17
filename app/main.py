@@ -15,7 +15,7 @@ from app import service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.13"
+APP_VERSION = "0.3.14"
 
 
 @asynccontextmanager
