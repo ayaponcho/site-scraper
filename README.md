@@ -25,6 +25,11 @@ docker exec -i tgm-deploy-db psql -U postgres -d sendit < ../backend/migrations/
 
 Puis dans `docker-compose.yml`, remplacez `DATABASE_URL` par votre URL et commentez le service `db`.
 
+### Session obligatoire
+
+Toutes les routes `/v1` demandent une session TargetMania (cookie `tgm_session` ou `Authorization: Bearer`).
+Seul `/health` est public. `JWT_SECRET` doit être celui du backend ; absent, l'API répond 503.
+
 ### 3. Interface Vue (front-tgm)
 
 Le proxy Vite `/site-scraper-api` pointe vers le port **3020**.

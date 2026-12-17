@@ -11,6 +11,9 @@ class Settings(BaseSettings):
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     )
+    # Les deux viennent du .env du backend, qui signe les sessions.
+    jwt_secret: str = ""
+    linkedin_session_cookie_name: str = "tgm_session"
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
 

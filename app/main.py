@@ -1,9 +1,10 @@
 import logging
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.auth import exiger_session
 from app.config import settings
 from app.db import check_db
 from app.routes import articles, sites, url_analyze
@@ -12,7 +13,7 @@ from app import service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.7"
+APP_VERSION = "0.3.8"
 
 app = FastAPI(
     title="Site Scraper API",
@@ -68,9 +69,12 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         headers=_cors_headers(request),
     )
 
-app.include_router(sites.router, prefix="/v1")
-app.include_router(articles.router, prefix="/v1")
-app.include_router(url_analyze.router, prefix="/v1")
+# Tout /v1 demande une session ; seul /health reste public.
+SESSION = [Depends(exiger_session)]
+
+app.include_router(sites.router, prefix="/v1", dependencies=SESSION)
+app.include_router(articles.router, prefix="/v1", dependencies=SESSION)
+app.include_router(url_analyze.router, prefix="/v1", dependencies=SESSION)
 
 
 @app.get("/health")
@@ -78,7 +82,7 @@ def health():
     return {"status": "ok", "database": check_db(), "version": APP_VERSION}
 
 
-@app.post("/v1/scrape-all")
+@app.post("/v1/scrape-all", dependencies=SESSION)
 async def scrape_all(background: BackgroundTasks, sync: bool = False):
     if sync:
         results = await service.scrape_all_enabled()
