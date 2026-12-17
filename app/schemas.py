@@ -60,6 +60,8 @@ class ExtensionUrlCreate(BaseModel):
 
 class ExtensionUrlRead(BaseModel):
     url: HttpUrl
+    # Source ouverte depuis /tools/veille : sûre même si le site a redirigé.
+    site_id: int | None = None
 
 
 class SiteUpdate(BaseModel):

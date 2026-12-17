@@ -42,12 +42,12 @@ def add(url: str, site_id: int | None) -> dict:
         return dict(cur.fetchone())
 
 
-def mark_read(url: str) -> list[int]:
+def mark_read(url: str, site_id: int | None = None) -> list[int]:
     """Page enregistrée par l'extension : elle sort de la liste et ses sources deviennent « Traitée »."""
     key = page_key(url)
     with db_cursor() as cur:
         cur.execute("SELECT id, url FROM scraper_sites")
-        site_ids = [row["id"] for row in cur.fetchall() if page_key(row["url"]) == key]
+        site_ids = [row["id"] for row in cur.fetchall() if row["id"] == site_id or page_key(row["url"]) == key]
         cur.execute(
             "UPDATE scraper_sites SET last_scraped_at = NOW(), updated_at = NOW() WHERE id = ANY(%s)",
             (site_ids,),
@@ -55,8 +55,12 @@ def mark_read(url: str) -> list[int]:
     # Transaction à part : sans la table de collecte, la source est quand même traitée.
     try:
         with db_cursor() as cur:
-            cur.execute("SELECT id, url FROM scraper_extension_urls WHERE done_at IS NULL")
-            url_ids = [row["id"] for row in cur.fetchall() if page_key(row["url"]) == key]
+            cur.execute("SELECT id, url, site_id FROM scraper_extension_urls WHERE done_at IS NULL")
+            url_ids = [
+                row["id"]
+                for row in cur.fetchall()
+                if (site_id and row["site_id"] == site_id) or page_key(row["url"]) == key
+            ]
             cur.execute("UPDATE scraper_extension_urls SET done_at = NOW() WHERE id = ANY(%s)", (url_ids,))
     except UndefinedTable:
         logger.warning("Table scraper_extension_urls absente : migration 20261217 à appliquer")

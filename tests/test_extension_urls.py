@@ -62,12 +62,21 @@ def test_page_enregistree_traite_la_source(monkeypatch):
         def fetchall(self):
             if "scraper_sites" in requetes[-1][0]:
                 return [{"id": 40, "url": "https://www.collective.work/jobs/fr/dev"}, {"id": 41, "url": "https://autre.example/"}]
-            return [{"id": 7, "url": "https://collective.work/jobs/fr/dev/"}, {"id": 8, "url": "https://autre.example/"}]
+            return [
+                {"id": 7, "url": "https://collective.work/jobs/fr/dev/", "site_id": None},
+                {"id": 8, "url": "https://autre.example/", "site_id": 41},
+            ]
 
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
     r = client.post("/v1/extension-urls/read", json={"url": "https://www.collective.work/jobs/fr/dev?utm=1"})
     assert r.json() == {"site_ids": [40]}
     assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([40],), ([7],)]
+
+    # Adresse redirigée : l'id de la source suffit.
+    requetes.clear()
+    r = client.post("/v1/extension-urls/read", json={"url": "https://autre.example/nouvelle", "site_id": 41})
+    assert r.json() == {"site_ids": [41]}
+    assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([41],), ([8],)]
 
 
 def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):
