@@ -67,7 +67,8 @@ def base(monkeypatch):
         """
         CREATE TABLE scraper_sites (
           id SERIAL PRIMARY KEY, name TEXT, url TEXT, enabled BOOLEAN DEFAULT true,
-          last_scraped_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now())
+          last_scraped_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(),
+          keywords JSONB NOT NULL DEFAULT '[]'::jsonb)
         """
     )
     cur.execute(
@@ -121,6 +122,34 @@ def test_derniers_ajouts_puis_les_suivants(base):
 
 
 @avec_base
+@avec_base
+def test_rotation_des_pages_carrieres(base):
+    cur, appels = base
+    cur.execute(
+        """
+        INSERT INTO scraper_sites (id, name, url, last_scraped_at, created_at, keywords) VALUES
+          (6, 'carrières vue il y a 10 j', 'https://f.example', now() - interval '10 days', '2026-01-06', '["cac40", "Recrutement"]'),
+          (7, 'carrières vue il y a 20 j', 'https://g.example', now() - interval '20 days', '2026-01-07', '["recrutement"]'),
+          (8, 'carrières vue hier', 'https://h.example', now() - interval '1 day', '2026-01-08', '["recrutement"]'),
+          (9, 'blog vu il y a 30 j', 'https://i.example', now() - interval '30 days', '2026-01-09', '["ia"]')
+        """
+    )
+    cur.execute("UPDATE scraper_cron SET quantite = 50")
+    assert (cron.etat()["a_traiter"], cron.etat()["a_reprendre"]) == (3, 2)
+
+    async def deux_passages():
+        assert cron.forcer()
+        await cron._passage
+        assert cron.forcer()
+        await cron._passage
+
+    asyncio.run(deux_passages())
+    # Jamais essayées (récentes d'abord), puis pages carrières de la plus ancienne à la plus récente.
+    # Ni celle vue hier, ni le blog. Au second passage, seule la source refusée reste à reprendre.
+    assert appels == [3, 2, 1, 7, 6, 2]
+    assert cron.etat()["a_reprendre"] == 0
+
+
 def test_quantite_enregistree(base, client):
     _, appels = base
     assert client.patch("/v1/cron", json={"quantite": 1}).json()["quantite"] == 1

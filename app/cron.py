@@ -40,6 +40,16 @@ CREATE TABLE IF NOT EXISTS public.scraper_cron_essais (
 );
 """
 
+# Rotation : une page carrières déjà scrapée repasse après ce délai. Les autres sources ne repassent pas.
+MOT_CLE_ROTATION = "recrutement"
+JOURS_ROTATION = 7
+_A_REPRENDRE = (
+    "(s.last_scraped_at < now() - make_interval(days => %(jours_rotation)s)"
+    " AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(s.keywords) k"
+    " WHERE lower(k) = %(mot_cle_rotation)s))"
+)
+_PARAMS_REPRISE = {"jours_rotation": JOURS_ROTATION, "mot_cle_rotation": MOT_CLE_ROTATION}
+
 _boucle: asyncio.Task | None = None
 _passage: asyncio.Task | None = None
 
@@ -79,11 +89,13 @@ def _en_cours() -> bool:
 def etat() -> dict:
     with db_cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT quantite, origine, debut, fin, resultats,
-                   (SELECT count(*)::int FROM scraper_sites WHERE enabled AND last_scraped_at IS NULL) AS a_traiter
+                   (SELECT count(*)::int FROM scraper_sites WHERE enabled AND last_scraped_at IS NULL) AS a_traiter,
+                   (SELECT count(*)::int FROM scraper_sites s WHERE s.enabled AND {_A_REPRENDRE}) AS a_reprendre
             FROM scraper_cron WHERE id = 1
-            """
+            """,
+            _PARAMS_REPRISE,
         )
         row = dict(cur.fetchone())
     return {
@@ -118,17 +130,21 @@ def _reserver(origine: str, jour: date | None = None) -> bool:
 
 
 def _choisir() -> list[dict]:
-    """Derniers ajouts d'abord. Une source déjà essayée passe après : son échec ne bloque pas la file."""
+    """Derniers ajouts jamais essayés d'abord. Ensuite, du plus ancien au plus récent : les ajouts en
+    échec et les pages carrières (mot-clé « recrutement ») à reprendre, pour faire tourner la liste."""
     with db_cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT s.id, s.name, s.url
             FROM scraper_sites s
             LEFT JOIN scraper_cron_essais e ON e.site_id = s.id
-            WHERE s.enabled AND s.last_scraped_at IS NULL
-            ORDER BY e.essaye_le ASC NULLS FIRST, s.created_at DESC, s.id DESC
+            WHERE s.enabled AND (s.last_scraped_at IS NULL OR {_A_REPRENDRE})
+            ORDER BY (s.last_scraped_at IS NOT NULL OR e.essaye_le IS NOT NULL),
+                     COALESCE(e.essaye_le, s.last_scraped_at) ASC,
+                     s.created_at DESC, s.id DESC
             LIMIT (SELECT quantite FROM scraper_cron WHERE id = 1)
-            """
+            """,
+            _PARAMS_REPRISE,
         )
         return [dict(row) for row in cur.fetchall()]
 
