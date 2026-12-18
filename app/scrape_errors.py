@@ -23,6 +23,12 @@ def raise_http_for_scrape_error(exc: Exception) -> None:
                     "Gartner bloque souvent les requêtes automatisées depuis un serveur. "
                     "Testez une autre source ou un proxy (SCRAPE_HTTP_PROXY)."
                 )
+            elif "npmjs.com" in host:
+                hint = (
+                    "npmjs.com bloque le scrape HTML depuis les IP serveur. "
+                    "Utilisez plutôt les releases GitHub du projet "
+                    "(ex. https://github.com/vuejs/core/releases) ou registry.npmjs.org."
+                )
             else:
                 hint = (
                     "Le site refuse les requêtes automatisées depuis le serveur. "
