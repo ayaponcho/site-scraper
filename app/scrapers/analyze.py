@@ -252,9 +252,24 @@ def _extract_tags(soup: BeautifulSoup, article_ld: dict[str, Any] | None) -> lis
     return list(dict.fromkeys(tags))[:20]
 
 
+def _texte_redige(tag) -> int:
+    return sum(len(el.get_text(" ", strip=True)) for el in tag.find_all(["p", "li"]))
+
+
+def _zone_principale(soup: BeautifulSoup):
+    """L'<article> le plus rédigé, pas le premier : une page d'offre (Danone…) ouvre
+    sur un <article> d'en-tête (titre, lieu, contrat) et met la mission dans un autre."""
+    articles = soup.find_all("article")
+    if articles:
+        meilleur = max(articles, key=_texte_redige)
+        if _texte_redige(meilleur):
+            return meilleur
+    return soup.select_one("main") or soup.body
+
+
 def _extract_sections(soup: BeautifulSoup) -> list[dict[str, Any]]:
     sections: list[dict[str, Any]] = []
-    root = soup.select_one("article") or soup.select_one("main") or soup.body
+    root = _zone_principale(soup)
     if not root:
         return sections
 
