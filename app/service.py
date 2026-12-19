@@ -355,10 +355,11 @@ def enregistrer_articles(site_id: int, articles: list[ScrapedArticle]) -> tuple[
                     cur.execute(
                         """
                         UPDATE scraper_articles
-                        SET title = %s, url = %s, insights = COALESCE(%s, insights), scraped_at = %s
+                        SET title = %s, url = %s, insights = COALESCE(%s, insights),
+                            published_at = COALESCE(published_at, %s), scraped_at = %s
                         WHERE id = %s
                         """,
-                        (article.title, canon, article.insights, now, existing["id"]),
+                        (article.title, canon, article.insights, article.published_at, now, existing["id"]),
                     )
                     updated_count += 1
                     by_canonical[canon] = {**existing, "title": article.title, "insights": article.insights}

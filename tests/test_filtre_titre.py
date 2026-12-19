@@ -49,12 +49,12 @@ def test_le_scrape_html_n_ouvre_que_les_liens_retenus(monkeypatch):
     async def fetch_html(url, guard=None):
         return html
 
-    async def insights(url):
+    async def details(url):
         ouverts.append(url)
-        return None
+        return None, None
 
     monkeypatch.setattr(generic, "fetch_html", fetch_html)
-    monkeypatch.setattr(generic, "fetch_article_insights", insights)
+    monkeypatch.setattr(generic, "fetch_article_details", details)
     articles = asyncio.run(
         generic.scrape_generic_listing(
             "https://jobs.example.com/recherche",

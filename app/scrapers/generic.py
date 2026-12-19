@@ -1,6 +1,7 @@
 import logging
 import re
 from collections.abc import Callable
+from datetime import datetime
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -9,6 +10,7 @@ from bs4 import BeautifulSoup
 from app.config import settings
 from app.scrape_errors import raise_http_for_scrape_error
 from app.scrapers.base import ScrapedArticle
+from app.scrapers.job_posting import lire_job_posting
 from app.url_utils import canonical_article_url
 
 logger = logging.getLogger(__name__)
@@ -127,13 +129,22 @@ async def fetch_html(url: str, guard=None) -> str:
 
 
 async def fetch_article_insights(url: str) -> str | None:
+    insights, _ = await fetch_article_details(url)
+    return insights
+
+
+async def fetch_article_details(url: str) -> tuple[str | None, datetime | None]:
+    """Extrait et date de publication de la page. Offre avec JobPosting : sa description complète."""
     try:
         html = await fetch_html(url)
         soup = BeautifulSoup(html, "lxml")
-        return _extract_insights_from_soup(soup)
+        offre = lire_job_posting(soup)
+        if offre:
+            return offre.texte(), offre.publiee_le
+        return _extract_insights_from_soup(soup), None
     except Exception as exc:
         logger.warning("Could not fetch insights for %s: %s", url, exc)
-        return None
+        return None, None
 
 
 async def scrape_generic_listing(
@@ -172,10 +183,8 @@ async def scrape_generic_listing(
             continue
 
         seen.add(url)
-        insights = None
-        if fetch_insights:
-            insights = await fetch_article_insights(url)
+        insights, publiee_le = (await fetch_article_details(url)) if fetch_insights else (None, None)
 
-        articles.append(ScrapedArticle(title=title[:500], url=url, insights=insights))
+        articles.append(ScrapedArticle(title=title[:500], url=url, insights=insights, published_at=publiee_le))
 
     return articles
