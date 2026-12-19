@@ -119,6 +119,13 @@ def test_colonne_reglage_et_etat(monkeypatch):
     ]
     assert etat["defaut"] == MARDI_6H
 
+    # Création avec sa fréquence (import JSON) ou sans (défaut).
+    mardi_vendredi = {"mode": "hebdomadaire", "jours": [2, 5], "heure": "06:00"}
+    cree = service.create_site("Orange", "https://orange.example", "generic", True, ["recrutement"], update_frequency=mardi_vendredi)
+    assert cree["update_frequency"] == mardi_vendredi
+    assert service.create_site("Capgemini", "https://capgemini.example", "generic", True)["update_frequency"] is None
+    cur.execute("DELETE FROM scraper_sites WHERE id > 2")
+
     service.update_site(1, {"update_frequency": {"mode": "aucune"}})
     assert [s["nom"] for s in frequence.etat(maurice(2026, 12, 19, 10, 0))["sources"]] == ["Blog IA"]
     # Elle référence scraper_sites : les autres tests de la base la recréent sans la connaître.

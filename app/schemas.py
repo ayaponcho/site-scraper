@@ -37,11 +37,18 @@ class SiteCreate(BaseModel):
     keywords_mode: KeywordsMode = "any"
     # Sources HTML : ne garder que les liens dont le titre contient un de ces termes.
     title_filter: list[str] = Field(default_factory=list)
+    # Absent ou null : fréquence par défaut. Voir app/frequence.py.
+    update_frequency: dict | None = None
 
     @field_validator("title_filter", mode="before")
     @classmethod
     def coerce_title_filter(cls, v: Any) -> list[str]:
         return _termes_filtre(v)
+
+    @field_validator("update_frequency", mode="before")
+    @classmethod
+    def coerce_update_frequency(cls, v: Any) -> dict | None:
+        return _valider_frequence(v)
 
     @field_validator("keywords", mode="before")
     @classmethod

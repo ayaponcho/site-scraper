@@ -104,28 +104,32 @@ def create_site(
     keywords: list[str] | None = None,
     keywords_mode: str = "any",
     title_filter: list[str] | None = None,
+    update_frequency: dict | None = None,
 ) -> dict:
     kw = _normalize_keywords(keywords)
     if scraper_type == "rss" and not kw:
         raise ValueError("Au moins un mot-clé est obligatoire pour un flux RSS")
     mode = keywords_mode if keywords_mode in ("any", "all") else "any"
 
+    colonnes = ["name", "url", "scraper_type", "enabled", "keywords", "keywords_mode", "title_filter"]
+    valeurs = [
+        name,
+        url,
+        scraper_type,
+        enabled,
+        psycopg2.extras.Json(kw),
+        mode,
+        psycopg2.extras.Json(filtre_titre.termes(title_filter)),
+    ]
+    # Sans fréquence, la colonne garde null (défaut) : pas besoin de la nommer.
+    if update_frequency is not None:
+        colonnes.append("update_frequency")
+        valeurs.append(psycopg2.extras.Json(update_frequency))
+
     with db_cursor() as cur:
         cur.execute(
-            """
-            INSERT INTO scraper_sites (name, url, scraper_type, enabled, keywords, keywords_mode, title_filter)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            RETURNING *
-            """,
-            (
-                name,
-                url,
-                scraper_type,
-                enabled,
-                psycopg2.extras.Json(kw),
-                mode,
-                psycopg2.extras.Json(filtre_titre.termes(title_filter)),
-            ),
+            f"INSERT INTO scraper_sites ({', '.join(colonnes)}) VALUES ({', '.join(['%s'] * len(valeurs))}) RETURNING *",
+            valeurs,
         )
         row = cur.fetchone()
         return _row_to_site({**row, "article_count": 0})
