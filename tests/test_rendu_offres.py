@@ -6,6 +6,7 @@ from app import service
 from app.scrapers import generic, render
 
 LISTE = "https://jobs.engie.example/search/?q="
+ACCUEIL = "https://jobs.engie.example/"
 
 # HTML reçu sans JavaScript : seulement les rubriques.
 STATIQUE = """<html><body>
@@ -95,12 +96,68 @@ def test_rendu_en_echec_garde_le_html_recu(monkeypatch):
 def test_service_passe_offres_pour_un_site_carrieres(monkeypatch):
     appels = []
 
-    async def lister(url, fetch_insights=True, garder=None, offres=False):
-        appels.append(offres)
+    async def lister(url, fetch_insights=True, garder=None, offres=False, url_recherche=None):
+        appels.append((offres, url_recherche))
         return []
 
     monkeypatch.setattr(service, "scrape_generic_listing", lister)
-    base = {"scraper_type": "generic", "url": LISTE, "title_filter": None}
+    base = {"scraper_type": "generic", "url": ACCUEIL, "title_filter": None, "search_url": LISTE}
     asyncio.run(service._scrape_site_listing({**base, "keywords": ["recrutement", "interne"]}, False))
     asyncio.run(service._scrape_site_listing({**base, "keywords": ["data"]}, False))
-    assert appels == [True, False]
+    assert appels == [(True, LISTE), (False, None)]
+
+
+def test_accueil_sans_offre_lit_l_url_de_recherche(monkeypatch):
+    lues: list[str] = []
+    rendus: list[str] = []
+
+    async def fetch(url, guard=None):
+        lues.append(url)
+        return STATIQUE
+
+    async def rendre(url):
+        rendus.append(url)
+        return RENDU if url == LISTE else STATIQUE
+
+    async def publique(url):
+        return True
+
+    monkeypatch.setattr(generic, "fetch_html", fetch)
+    monkeypatch.setattr(render, "render_html", rendre)
+    monkeypatch.setattr(render, "is_public_url", publique)
+    articles = asyncio.run(
+        generic.scrape_generic_listing(ACCUEIL, fetch_insights=False, offres=True, url_recherche=LISTE)
+    )
+    assert lues == [ACCUEIL, LISTE]
+    assert rendus == [ACCUEIL, LISTE]
+    assert [a.title for a in articles] == ["Bauingenieur/in Wasserbau (m/w/d)", "Market Analyst - Madrid"]
+
+
+def test_url_de_recherche_ignoree_si_l_accueil_donne_des_offres(monkeypatch):
+    rendus = _brancher(monkeypatch, DANONE)
+    articles = asyncio.run(
+        generic.scrape_generic_listing(
+            "https://careers.danone.example/fr-global/jobs.html", fetch_insights=False, offres=True, url_recherche=LISTE
+        )
+    )
+    assert rendus == []
+    assert len(articles) == 2
+
+
+def test_recherche_vide_garde_les_rubriques(monkeypatch):
+    _brancher(monkeypatch, STATIQUE, rendu=STATIQUE)
+    articles = asyncio.run(
+        generic.scrape_generic_listing(ACCUEIL, fetch_insights=False, offres=True, url_recherche=LISTE)
+    )
+    assert [a.title for a in articles] == ["Young professionals", "Data / Digital & IT"]
+
+
+def test_validation_url_de_recherche():
+    import pytest
+    from app.schemas import SiteUpdate
+
+    assert SiteUpdate(search_url="  https://jobs.engie.com/search/?q=  ").search_url == "https://jobs.engie.com/search/?q="
+    assert SiteUpdate(search_url="").search_url == ""
+    assert SiteUpdate().search_url is None
+    with pytest.raises(ValueError):
+        SiteUpdate(search_url="jobs.engie.com/search")

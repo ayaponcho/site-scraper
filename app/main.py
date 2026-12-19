@@ -14,6 +14,7 @@ from app import extension_urls as collecte
 from app import filtre_titre
 from app import frequence
 from app import cron, service
+from app import url_recherche
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ APP_VERSION = "0.3.27"
 async def lifespan(_: FastAPI):
     collecte.ensure_table()
     filtre_titre.ensure_column()
+    url_recherche.ensure_column()
     frequence.ensure_tables()
     cron.demarrer()
     frequence.demarrer()

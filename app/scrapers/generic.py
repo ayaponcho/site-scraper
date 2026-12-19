@@ -214,24 +214,45 @@ async def _liens_apres_javascript(list_url: str) -> list[tuple[str, str]]:
         return []
 
 
+def _seulement_les_offres(liens: list[tuple[str, str]], page_url: str) -> list[tuple[str, str]]:
+    host = urlparse(page_url).netloc
+    return [(t, u) for t, u in liens if _ressemble_a_une_offre(u, host)]
+
+
+async def _offres_de_la_recherche(url: str) -> list[tuple[str, str]]:
+    """Offres de la page de recherche : HTML reçu, sinon après rendu JavaScript. Vide en cas d'échec."""
+    try:
+        statiques = _seulement_les_offres(_liens(await fetch_html(url), url, offres=True), url)
+    except Exception as exc:
+        logger.warning("Page de recherche illisible %s : %s", url, exc)
+        statiques = []
+    if statiques:
+        return statiques
+    return _seulement_les_offres(await _liens_apres_javascript(url), url)
+
+
 async def scrape_generic_listing(
     list_url: str,
     fetch_insights: bool = True,
     garder: Callable[[str], bool] | None = None,
     offres: bool = False,
+    url_recherche: str | None = None,
 ) -> list[ScrapedArticle]:
     """`garder` : filtre de titre de la source, appliqué avant d'ouvrir le lien.
 
     `offres` : site carrières (« recrutement » et « interne »). Les liens d'offre courts sont gardés, et si le
     HTML reçu n'en contient aucun (liste chargée en JavaScript, SuccessFactors…), la page est rendue dans Chromium.
+    `url_recherche` : page de recherche des offres, lue si l'URL de la source n'en donne aucune même rendue
+    (accueil carrières qui ne liste que des rubriques).
     """
     liens = _liens(await fetch_html(list_url), list_url, offres)
-    base_host = urlparse(list_url).netloc
-    if offres and not any(_ressemble_a_une_offre(url, base_host) for _, url in liens):
+    if offres and not _seulement_les_offres(liens, list_url):
         # Après rendu, seules les offres : les rubriques (`/go/young-professionals/…`) ne donneraient pas de fiche.
-        rendus = [(t, u) for t, u in await _liens_apres_javascript(list_url) if _ressemble_a_une_offre(u, base_host)]
-        if rendus:
-            liens = rendus
+        trouvees = _seulement_les_offres(await _liens_apres_javascript(list_url), list_url)
+        if not trouvees and url_recherche:
+            trouvees = await _offres_de_la_recherche(url_recherche)
+        if trouvees:
+            liens = trouvees
 
     seen: set[str] = set()
     articles: list[ScrapedArticle] = []

@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from app.filtre_titre import termes as _termes_filtre
 from app.frequence import valider as _valider_frequence
+from app.url_recherche import valider as _valider_url_recherche
 from pydantic import BaseModel, Field, HttpUrl, ValidationInfo, field_validator, model_validator
 
 
@@ -120,6 +121,8 @@ class SiteUpdate(BaseModel):
     keywords: list[str] | None = None
     keywords_mode: KeywordsMode | None = None
     title_filter: list[str] | None = None
+    # Site carrières : page de recherche des offres, en secours de `url`. "" : retirée. Voir app/url_recherche.py.
+    search_url: str | None = None
     # null : fréquence par défaut. Voir app/frequence.py.
     update_frequency: dict | None = None
 
@@ -127,6 +130,11 @@ class SiteUpdate(BaseModel):
     @classmethod
     def coerce_title_filter(cls, v: Any) -> list[str] | None:
         return None if v is None else _termes_filtre(v)
+
+    @field_validator("search_url", mode="before")
+    @classmethod
+    def coerce_search_url(cls, v: Any) -> str | None:
+        return _valider_url_recherche(v)
 
     @field_validator("update_frequency", mode="before")
     @classmethod
@@ -175,6 +183,7 @@ class SiteOut(BaseModel):
     keywords: list[str] = Field(default_factory=list)
     keywords_mode: KeywordsMode = "any"
     title_filter: list[str] = Field(default_factory=list)
+    search_url: str | None = None
     update_frequency: dict | None = None
 
 
