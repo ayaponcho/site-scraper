@@ -413,6 +413,22 @@ def enregistrer_articles(site_id: int, articles: list[ScrapedArticle]) -> tuple[
     return new_count, updated_count
 
 
+def supprimer_articles(site_id: int, ids: list[int] | None) -> int:
+    """Supprime des articles d'une source : ceux de `ids`, ou tous quand `ids` est None. Rend le nombre supprimé.
+    Un id d'une autre source est ignoré."""
+    with db_cursor() as cur:
+        if ids is None:
+            cur.execute("DELETE FROM scraper_articles WHERE site_id = %s", (site_id,))
+        elif not ids:
+            return 0
+        else:
+            cur.execute(
+                "DELETE FROM scraper_articles WHERE site_id = %s AND id = ANY(%s)",
+                (site_id, list(ids)),
+            )
+        return cur.rowcount
+
+
 def dedupe_articles(site_id: int | None = None) -> dict:
     """Supprime les doublons (URL canonique, puis titre identique) en gardant la plus ancienne ligne."""
     removed_url = 0

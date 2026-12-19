@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from app import service
 from app.db_errors import raise_if_db_error
 from app.scrape_errors import rethrow_as_http
-from app.schemas import ScrapeResult, SiteCreate, SiteOut, SiteUpdate
+from app.schemas import ArticlesASupprimer, ScrapeResult, SiteCreate, SiteOut, SiteUpdate
 
 router = APIRouter(prefix="/sites", tags=["sites"])
 
@@ -74,6 +74,24 @@ def remove_site(site_id: int):
         raise_if_db_error(exc)
     if not deleted:
         raise HTTPException(status_code=404, detail="Site introuvable")
+
+
+@router.post("/{site_id}/delete-articles", response_model=dict)
+def delete_site_articles(site_id: int, body: ArticlesASupprimer):
+    """Supprime les articles choisis d'une source (`article_ids`), ou tous avec `tous: true`."""
+    if not body.tous and body.article_ids is None:
+        raise HTTPException(status_code=400, detail="Indiquez article_ids ou tous: true")
+    try:
+        site = service.get_site(site_id)
+    except Exception as exc:
+        raise_if_db_error(exc)
+    if not site:
+        raise HTTPException(status_code=404, detail="Site introuvable")
+    try:
+        supprimes = service.supprimer_articles(site_id, None if body.tous else body.article_ids)
+    except Exception as exc:
+        rethrow_as_http(exc)
+    return {"supprimes": supprimes}
 
 
 @router.post("/{site_id}/dedupe-articles", response_model=dict)

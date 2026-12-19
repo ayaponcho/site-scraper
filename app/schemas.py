@@ -28,6 +28,13 @@ def _clean_keywords(values: list[str] | None) -> list[str]:
     return out
 
 
+class ArticlesASupprimer(BaseModel):
+    """Articles d'une source à supprimer : `article_ids`, ou tous avec `tous`."""
+
+    article_ids: list[int] | None = Field(default=None, max_length=1000)
+    tous: bool = False
+
+
 class SiteCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     url: HttpUrl
