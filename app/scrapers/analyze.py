@@ -128,13 +128,15 @@ def _extract_title(soup: BeautifulSoup, article_ld: dict[str, Any] | None) -> tu
     if article_ld and article_ld.get("headline"):
         return str(article_ld["headline"]).strip()[:500], "json-ld.headline", 0.93
 
-    h1 = soup.find("h1")
-    if h1:
-        text = h1.get_text(" ", strip=True)
-        if len(text) >= 5:
-            return text[:500], "h1", 0.92
-
     og = _meta_content(soup, 'meta[property="og:title"]')
+    titre_page = soup.title.string.strip() if soup.title and soup.title.string else ""
+    h1s = [t for t in (h.get_text(" ", strip=True) for h in soup.find_all("h1")) if len(t) >= 5]
+    # Plusieurs <h1> (page d'offre : famille de métier, puis intitulé) : celui que reprend og:title ou <title>.
+    for text in h1s:
+        if text in (og, titre_page):
+            return text[:500], "h1", 0.92
+    if h1s and (len(h1s) == 1 or not og):
+        return h1s[0][:500], "h1", 0.92
     if og and len(og) >= 5:
         return og[:500], 'meta[property="og:title"]', 0.88
 

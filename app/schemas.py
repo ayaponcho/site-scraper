@@ -157,6 +157,13 @@ class AuthorOut(BaseModel):
     url: str
 
 
+class OffresRelues(BaseModel):
+    relues: int
+    # Offres dont la page a donné le texte de la mission.
+    avec_texte: int
+    echecs: list[str] = []
+
+
 class ScrapeResult(BaseModel):
     site_id: int
     new_articles: int
@@ -165,6 +172,8 @@ class ScrapeResult(BaseModel):
     new_sources: int = 0
     # Auteur du post LinkedIn lu, non enregistré ici.
     author: AuthorOut | None = None
+    # Site carrières (« recrutement » + « interne ») : offres relues pendant ce scrape. Null pour les autres.
+    offres: OffresRelues | None = None
 
 
 class AnalysisFieldOut(BaseModel):

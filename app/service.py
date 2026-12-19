@@ -438,6 +438,7 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
     # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.
     new_sources = await _add_linked_sources(site, articles)
     new_count, updated_count = enregistrer_articles(site_id, articles)
+    offres = await _relire_offres(site_id) if est_offres_internes(site) else None
     return {
         "site_id": site_id,
         "new_articles": new_count,
@@ -445,7 +446,47 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
         "total_found": len(articles),
         "new_sources": new_sources,
         "author": next((a.author for a in articles if a.author), None),
+        "offres": offres,
     }
+
+
+# Au-delà, la suite attend le scrape suivant : chaque offre coûte un chargement de page et un appel au LLM.
+OFFRES_PAR_SCRAPE = 20
+
+
+def est_offres_internes(site: dict) -> bool:
+    """Site carrières d'une société : mots-clés « recrutement » et « interne ». Ses articles sont des offres."""
+    mots = {str(m).strip().lower() for m in (site.get("keywords") or [])}
+    return {"recrutement", "interne"} <= mots
+
+
+async def _relire_offres(site_id: int) -> dict:
+    """Relit les offres dont la page n'a jamais été chargée : le texte de la mission s'enregistre sur l'article.
+    Une offre en échec n'arrête pas les suivantes ; elle sera reprise au scrape suivant."""
+    with db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, title FROM scraper_articles
+            WHERE site_id = %s
+              AND (analysis_json IS NULL OR COALESCE((analysis_json->>'http_status')::int, 0) = 0)
+            ORDER BY scraped_at DESC, id DESC
+            LIMIT %s
+            """,
+            (site_id, OFFRES_PAR_SCRAPE),
+        )
+        a_relire = [dict(row) for row in cur.fetchall()]
+    bilan = {"relues": 0, "avec_texte": 0, "echecs": []}
+    for offre in a_relire:
+        try:
+            resultat = await analyze_article(offre["id"], persist=True, refetch=True)
+        except Exception as exc:
+            logger.warning("Relecture de l'offre %s impossible : %s", offre["id"], exc)
+            bilan["echecs"].append(f"{offre['title']} : {exc}")
+            continue
+        bilan["relues"] += 1
+        if resultat.get("sections"):
+            bilan["avec_texte"] += 1
+    return bilan
 
 
 def _field_aliases(key: str) -> list[str]:
