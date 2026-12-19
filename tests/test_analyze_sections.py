@@ -41,3 +41,20 @@ def test_un_seul_article_inchange():
     </body></html>"""
 
     assert _sections(html) == ["Titre", "Un paragraphe d'article assez long pour être gardé par l'extraction."]
+
+
+def test_date_de_publication_d_une_offre():
+    from app.scrapers.analyze import _collect_dates
+
+    def publiee(html: str) -> list[tuple[str, str]]:
+        dates = _collect_dates(BeautifulSoup(html, "lxml"), None)
+        return [(d["source"], d["parsed"][:10]) for d in dates if d["kind"] == "published" and d["parsed"]]
+
+    # Page Danone (AEM) : l'offre porte posted="<epoch ms>".
+    danone = '<html><body><job-detail posted="1797422760000" jobID="35045"></job-detail></body></html>'
+    assert publiee(danone) == [("attr.posted", "2026-12-16")]
+
+    job_posting = """<html><head><script type="application/ld+json">
+      {"@context": "https://schema.org", "@type": "JobPosting", "title": "Data Engineer", "datePosted": "2026-12-10"}
+    </script></head><body></body></html>"""
+    assert publiee(job_posting) == [("json-ld.datePosted", "2026-12-10")]

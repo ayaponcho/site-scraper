@@ -197,6 +197,15 @@ def _collect_dates(soup: BeautifulSoup, article_ld: dict[str, Any] | None) -> li
         if val:
             add(val, selector, kind, conf)
 
+    # Offre d'emploi : schema.org JobPosting (datePosted), puis l'attribut posted="<epoch ms>" des pages
+    # carrières AEM (Danone…). Sert la fraîcheur des fiches mission.
+    for obj in _json_ld_objects(soup):
+        if "jobposting" in str(obj.get("@type", "")).lower() and obj.get("datePosted"):
+            add(str(obj["datePosted"]), "json-ld.datePosted", DATE_KIND_PUBLISHED, 0.95)
+    for tag in soup.find_all(attrs={"posted": re.compile(r"^\d{12,13}$")})[:1]:
+        posted = datetime.fromtimestamp(int(tag["posted"]) / 1000, tz=timezone.utc)
+        add(posted.isoformat(), "attr.posted", DATE_KIND_PUBLISHED, 0.9)
+
     for time_tag in soup.find_all("time"):
         raw = time_tag.get("datetime") or time_tag.get_text(" ", strip=True)
         classes = " ".join(time_tag.get("class", []))

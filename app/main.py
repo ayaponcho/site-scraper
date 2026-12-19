@@ -15,7 +15,7 @@ from app import cron, service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.19"
+APP_VERSION = "0.3.20"
 
 
 @asynccontextmanager
