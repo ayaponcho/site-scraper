@@ -15,6 +15,7 @@ from bs4.element import PreformattedString, Tag
 from fastapi import HTTPException
 
 from app.config import settings
+from app.sources_manuelles import refuser_si_manuelle
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,7 @@ def landing_text(html: str) -> str:
 
 async def render_html(url: str) -> str:
     """HTML de la page après exécution de son JavaScript (Chromium sans fenêtre)."""
+    refuser_si_manuelle(url)
     from playwright.async_api import async_playwright  # chargé seulement pour les pages qui en ont besoin
 
     hosts: dict[str, bool] = {}

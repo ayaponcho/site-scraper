@@ -14,6 +14,7 @@ from app.scrapers.generic import scrape_generic_listing
 from app.scrapers.linkedin_links import cle_url, nom_source
 from app.scrapers.linkedin_post import is_linkedin_post, scrape_linkedin_post
 from app.scrapers.render import is_public_url
+from app.sources_manuelles import refuser_si_manuelle
 from app.scrapers.rss import scrape_rss_feed
 from app.url_utils import canonical_article_url
 
@@ -466,6 +467,8 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
     site = get_site(site_id)
     if not site:
         raise ValueError("Site not found")
+    # collective.work… : bloqué depuis le serveur, la page se relit à la main.
+    refuser_si_manuelle(site["url"])
 
     articles = await _scrape_site_listing(site, fetch_insights=fetch_insights)
     # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.

@@ -98,7 +98,8 @@ def test_colonne_reglage_et_etat(monkeypatch):
     cur.execute(
         """INSERT INTO scraper_sites (name, url, scraper_type, enabled, keywords) VALUES
            ('Danone', 'https://danone.example', 'generic', true, '["recrutement","interne"]'),
-           ('Blog', 'https://blog.example', 'rss', true, '["GEO"]')"""
+           ('Blog', 'https://blog.example', 'rss', true, '["GEO"]'),
+           ('Mission collective', 'https://www.collective.work/jobs/fr/a', 'generic', true, '["recrutement","interne"]')"""
     )
 
     frequence.ensure_tables()
@@ -124,7 +125,7 @@ def test_colonne_reglage_et_etat(monkeypatch):
     cree = service.create_site("Orange", "https://orange.example", "generic", True, ["recrutement"], update_frequency=mardi_vendredi)
     assert cree["update_frequency"] == mardi_vendredi
     assert service.create_site("Capgemini", "https://capgemini.example", "generic", True)["update_frequency"] is None
-    cur.execute("DELETE FROM scraper_sites WHERE id > 2")
+    cur.execute("DELETE FROM scraper_sites WHERE id > 3")
 
     service.update_site(1, {"update_frequency": {"mode": "aucune"}})
     assert [s["nom"] for s in frequence.etat(maurice(2026, 12, 19, 10, 0))["sources"]] == ["Blog IA"]

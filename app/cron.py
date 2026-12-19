@@ -10,6 +10,7 @@ from app import service
 from app.db import db_cursor
 from app.scrape_errors import rethrow_as_http
 from app.scrapers.linkedin_post import is_linkedin_post
+from app.sources_manuelles import SQL_PAS_MANUELLE
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +92,10 @@ def etat() -> dict:
         cur.execute(
             f"""
             SELECT quantite, origine, debut, fin, resultats,
-                   (SELECT count(*)::int FROM scraper_sites WHERE enabled AND last_scraped_at IS NULL) AS a_traiter,
-                   (SELECT count(*)::int FROM scraper_sites s WHERE s.enabled AND {_A_REPRENDRE}) AS a_reprendre
+                   (SELECT count(*)::int FROM scraper_sites s
+                    WHERE s.enabled AND s.last_scraped_at IS NULL AND {SQL_PAS_MANUELLE}) AS a_traiter,
+                   (SELECT count(*)::int FROM scraper_sites s
+                    WHERE s.enabled AND {_A_REPRENDRE} AND {SQL_PAS_MANUELLE}) AS a_reprendre
             FROM scraper_cron WHERE id = 1
             """,
             _PARAMS_REPRISE,
@@ -138,7 +141,7 @@ def _choisir() -> list[dict]:
             SELECT s.id, s.name, s.url
             FROM scraper_sites s
             LEFT JOIN scraper_cron_essais e ON e.site_id = s.id
-            WHERE s.enabled AND (s.last_scraped_at IS NULL OR {_A_REPRENDRE})
+            WHERE s.enabled AND (s.last_scraped_at IS NULL OR {_A_REPRENDRE}) AND {SQL_PAS_MANUELLE}
             ORDER BY (s.last_scraped_at IS NOT NULL OR e.essaye_le IS NOT NULL),
                      COALESCE(e.essaye_le, s.last_scraped_at) ASC,
                      s.created_at DESC, s.id DESC
@@ -184,7 +187,15 @@ def _texte_erreur(exc: Exception) -> str:
 
 async def _scraper(site: dict) -> dict:
     """Même traitement que le bouton « Scraper » d'une source."""
-    resultat = {"site_id": site["id"], "nom": site["name"], "ok": False, "erreur": None, "nouveaux": 0, "auteur": None}
+    resultat = {
+        "site_id": site["id"],
+        "nom": site["name"],
+        "url": site["url"],
+        "ok": False,
+        "erreur": None,
+        "nouveaux": 0,
+        "auteur": None,
+    }
     try:
         _noter_essai(site["id"])
         r = await asyncio.wait_for(service.scrape_site(site["id"]), DELAI_MAX_SOURCE)

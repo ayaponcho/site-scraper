@@ -19,6 +19,7 @@ from datetime import date, datetime, time, timedelta
 from app import cron, service
 from app.db import db_cursor
 from app.scrapers.linkedin_post import is_linkedin_post
+from app.sources_manuelles import SQL_PAS_MANUELLE
 
 logger = logging.getLogger(__name__)
 
@@ -127,12 +128,12 @@ def prochain_creneau(frequence: dict, maintenant: datetime) -> datetime:
 def _sources() -> list[dict]:
     with db_cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT s.id, s.name, s.url, s.keywords, s.update_frequency, s.created_at, s.last_scraped_at,
                    f.creneau, f.debut, f.fin, f.ok, f.erreur, f.nouveaux, f.auteur
             FROM scraper_sites s
             LEFT JOIN scraper_frequences f ON f.site_id = s.id
-            WHERE s.enabled
+            WHERE s.enabled AND {SQL_PAS_MANUELLE}
             ORDER BY s.name
             """
         )

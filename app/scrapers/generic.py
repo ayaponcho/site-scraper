@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 
 from app.config import settings
 from app.scrape_errors import raise_http_for_scrape_error
+from app.sources_manuelles import refuser_si_manuelle
 from app.scrapers.base import ScrapedArticle
 from app.scrapers.job_posting import lire_job_posting
 from app.url_utils import canonical_article_url
@@ -101,6 +102,7 @@ def _extract_insights_from_soup(soup: BeautifulSoup) -> str | None:
 
 async def fetch_html(url: str, guard=None) -> str:
     """`guard` : fonction async appelée avant chaque requête, redirections comprises."""
+    refuser_si_manuelle(url)
     headers = {
         "User-Agent": settings.user_agent,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
