@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from app.filtre_titre import termes as _termes_filtre
+from app.frequence import valider as _valider_frequence
 from pydantic import BaseModel, Field, HttpUrl, ValidationInfo, field_validator, model_validator
 
 
@@ -105,11 +106,18 @@ class SiteUpdate(BaseModel):
     keywords: list[str] | None = None
     keywords_mode: KeywordsMode | None = None
     title_filter: list[str] | None = None
+    # null : fréquence par défaut. Voir app/frequence.py.
+    update_frequency: dict | None = None
 
     @field_validator("title_filter", mode="before")
     @classmethod
     def coerce_title_filter(cls, v: Any) -> list[str] | None:
         return None if v is None else _termes_filtre(v)
+
+    @field_validator("update_frequency", mode="before")
+    @classmethod
+    def coerce_update_frequency(cls, v: Any) -> dict | None:
+        return _valider_frequence(v)
 
     @field_validator("keywords", mode="before")
     @classmethod
@@ -153,6 +161,7 @@ class SiteOut(BaseModel):
     keywords: list[str] = Field(default_factory=list)
     keywords_mode: KeywordsMode = "any"
     title_filter: list[str] = Field(default_factory=list)
+    update_frequency: dict | None = None
 
 
 class ArticleOut(BaseModel):

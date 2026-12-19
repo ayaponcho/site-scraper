@@ -60,6 +60,8 @@ def _row_to_site(row: dict) -> dict:
         "parent_site_id": row.get("parent_site_id"),
         "keywords": _normalize_keywords(row.get("keywords")),
         "title_filter": filtre_titre.termes(row.get("title_filter")),
+        # Vide : fréquence par défaut (app/frequence.py).
+        "update_frequency": row.get("update_frequency"),
         "keywords_mode": mode,
     }
 
@@ -132,6 +134,10 @@ def create_site(
 def update_site(site_id: int, fields: dict) -> dict | None:
     allowed = {"name", "url", "scraper_type", "enabled", "keywords", "keywords_mode", "title_filter"}
     updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
+    # Fréquence : null est une valeur (retour au défaut), pas un champ absent.
+    if "update_frequency" in fields:
+        frequence = fields["update_frequency"]
+        updates["update_frequency"] = None if frequence is None else psycopg2.extras.Json(frequence)
     if not updates:
         return get_site(site_id)
 

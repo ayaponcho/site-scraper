@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app import cron
+from app import cron, frequence
 from app.db_errors import raise_if_db_error
 
 router = APIRouter(prefix="/cron", tags=["cron"])
@@ -25,6 +25,15 @@ def patch_cron(body: CronReglage):
     try:
         cron.regler(body.quantite)
         return cron.etat()
+    except Exception as exc:
+        raise_if_db_error(exc)
+
+
+@router.get("/frequences")
+def get_frequences():
+    """Sources à fréquence de mise à jour : règle, prochain créneau, résultat de la dernière mise à jour."""
+    try:
+        return frequence.etat()
     except Exception as exc:
         raise_if_db_error(exc)
 

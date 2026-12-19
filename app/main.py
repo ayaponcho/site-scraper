@@ -12,19 +12,23 @@ from app.routes import articles, cron as cron_routes, extension_urls, sites, url
 from app.scrape_errors import rethrow_as_http
 from app import extension_urls as collecte
 from app import filtre_titre
+from app import frequence
 from app import cron, service
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.22"
+APP_VERSION = "0.3.23"
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     collecte.ensure_table()
     filtre_titre.ensure_column()
+    frequence.ensure_tables()
     cron.demarrer()
+    frequence.demarrer()
     yield
+    await frequence.arreter()
     await cron.arreter()
 
 
