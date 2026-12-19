@@ -149,34 +149,93 @@ async def fetch_article_details(url: str) -> tuple[str | None, datetime | None]:
         return None, None
 
 
+# Chemin d'une page d'offre sur un site carrières : `/job/Titre/68670-en_US` (SuccessFactors),
+# `/fr-global/jobs/titre-41979.html` (Danone)…
+OFFRE_PATH_HINTS = (
+    "/job/",
+    "/jobs/",
+    "/offre/",
+    "/offres/",
+    "/offre-",
+    "/emploi/",
+    "/emplois/",
+    "/vacancy/",
+    "/vacancies/",
+    "/position/",
+    "/positions/",
+)
+
+
+def _ressemble_a_une_offre(url: str, base_host: str) -> bool:
+    parsed = urlparse(url)
+    host_norm = (parsed.netloc or "").lower().removeprefix("www.")
+    if host_norm and host_norm != base_host.lower().removeprefix("www."):
+        return False
+    path = parsed.path.lower()
+    return any(hint in path and not path.endswith(hint) for hint in OFFRE_PATH_HINTS)
+
+
+def _liens(html: str, list_url: str, offres: bool) -> list[tuple[str, str]]:
+    """(titre, url) des liens qui ressemblent à des articles, ou à des offres pour un site carrières."""
+    soup = BeautifulSoup(html, "lxml")
+    base_host = urlparse(list_url).netloc
+    seen: set[str] = set()
+    liens: list[tuple[str, str]] = []
+
+    for anchor in soup.find_all("a", href=True):
+        url = _normalize_url(list_url, anchor.get("href", ""))
+        if not url or url in seen:
+            continue
+
+        title = re.sub(r"\s+", " ", anchor.get_text(" ", strip=True))
+        if len(title) < 12:
+            parent = anchor.find_parent(["h1", "h2", "h3", "h4", "article", "li"])
+            if parent:
+                title = re.sub(r"\s+", " ", parent.get_text(" ", strip=True))
+
+        retenu = _looks_like_article(url, base_host) or (offres and _ressemble_a_une_offre(url, base_host))
+        if len(title) < 12 or not retenu:
+            continue
+        seen.add(url)
+        liens.append((title, url))
+    return liens
+
+
+async def _liens_apres_javascript(list_url: str) -> list[tuple[str, str]]:
+    """Liens de la page affichée dans Chromium. Vide si le rendu échoue : on garde alors le HTML reçu."""
+    from app.scrapers.render import is_public_url, render_html
+
+    try:
+        if not await is_public_url(list_url):
+            return []
+        return _liens(await render_html(list_url), list_url, offres=True)
+    except Exception as exc:
+        logger.warning("Rendu JavaScript impossible pour %s : %s", list_url, exc)
+        return []
+
+
 async def scrape_generic_listing(
     list_url: str,
     fetch_insights: bool = True,
     garder: Callable[[str], bool] | None = None,
+    offres: bool = False,
 ) -> list[ScrapedArticle]:
-    """`garder` : filtre de titre de la source, appliqué avant d'ouvrir le lien."""
-    html = await fetch_html(list_url)
-    soup = BeautifulSoup(html, "lxml")
+    """`garder` : filtre de titre de la source, appliqué avant d'ouvrir le lien.
+
+    `offres` : site carrières (« recrutement » et « interne »). Les liens d'offre courts sont gardés, et si le
+    HTML reçu n'en contient aucun (liste chargée en JavaScript, SuccessFactors…), la page est rendue dans Chromium.
+    """
+    liens = _liens(await fetch_html(list_url), list_url, offres)
     base_host = urlparse(list_url).netloc
+    if offres and not any(_ressemble_a_une_offre(url, base_host) for _, url in liens):
+        # Après rendu, seules les offres : les rubriques (`/go/young-professionals/…`) ne donneraient pas de fiche.
+        rendus = [(t, u) for t, u in await _liens_apres_javascript(list_url) if _ressemble_a_une_offre(u, base_host)]
+        if rendus:
+            liens = rendus
+
     seen: set[str] = set()
     articles: list[ScrapedArticle] = []
-
-    for anchor in soup.find_all("a", href=True):
-        href = anchor.get("href", "")
-        url = _normalize_url(list_url, href)
-        if not url or url in seen:
-            continue
-
-        title = anchor.get_text(" ", strip=True)
-        title = re.sub(r"\s+", " ", title)
-        if len(title) < 12:
-            parent = anchor.find_parent(["h1", "h2", "h3", "h4", "article", "li"])
-            if parent:
-                title = parent.get_text(" ", strip=True)
-                title = re.sub(r"\s+", " ", title)
-
-        if len(title) < 12 or not _looks_like_article(url, base_host):
-            continue
+    for title, url in liens:
         if garder and not garder(title):
             continue
 

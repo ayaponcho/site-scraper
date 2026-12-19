@@ -315,6 +315,7 @@ async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[Scraped
         list_url,
         fetch_insights=fetch_insights,
         garder=lambda titre: filtre_titre.titre_retenu(titre, filtre),
+        offres=est_offres_internes(site),
     )
 
 
