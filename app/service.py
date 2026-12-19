@@ -289,6 +289,12 @@ def get_article(article_id: int) -> dict | None:
 async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[ScrapedArticle]:
     scraper_type = site["scraper_type"]
     list_url = site["url"]
+    if scraper_type == "rss" and est_offres_internes(site):
+        # Flux d'offres d'une page carrières (Engie…) : « recrutement », « interne » et la catégorie sont des
+        # étiquettes, pas un filtre. Seul le filtre de titre trie les offres, comme pour une page HTML.
+        filtre = filtre_titre.termes(site.get("title_filter"))
+        articles = await scrape_rss_feed(list_url, keywords=[], sans_filtre=True)
+        return [a for a in articles if filtre_titre.titre_retenu(a.title, filtre)] if filtre else articles
     if scraper_type == "rss":
         keywords = _normalize_keywords(site.get("keywords"))
         if not keywords:

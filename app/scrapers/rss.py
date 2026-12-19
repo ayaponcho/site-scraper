@@ -144,10 +144,12 @@ async def scrape_rss_feed(
     feed_url: str,
     keywords: list[str],
     keywords_mode: str = "any",
+    sans_filtre: bool = False,
 ) -> list[ScrapedArticle]:
-    """Fetch + parse un flux RSS/Atom ; filtre par keywords (obligatoires)."""
-    kw = _normalize_keywords(keywords)
-    if not kw:
+    """Fetch + parse un flux RSS/Atom ; filtre par keywords (obligatoires).
+    `sans_filtre` : flux d'offres d'une page carrières, toutes les entrées sont gardées."""
+    kw = [] if sans_filtre else _normalize_keywords(keywords)
+    if not kw and not sans_filtre:
         raise ValueError("Au moins un mot-clé est obligatoire pour un flux RSS")
 
     mode = keywords_mode if keywords_mode in ("any", "all") else "any"
@@ -187,7 +189,7 @@ async def scrape_rss_feed(
         categories = _entry_categories(entry)
         haystack = " ".join([title, summary, " ".join(categories)])
 
-        if not _item_matches(haystack, kw, mode):
+        if kw and not _item_matches(haystack, kw, mode):
             continue
 
         seen.add(url)
