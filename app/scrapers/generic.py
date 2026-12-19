@@ -1,5 +1,6 @@
 import logging
 import re
+from collections.abc import Callable
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -135,7 +136,12 @@ async def fetch_article_insights(url: str) -> str | None:
         return None
 
 
-async def scrape_generic_listing(list_url: str, fetch_insights: bool = True) -> list[ScrapedArticle]:
+async def scrape_generic_listing(
+    list_url: str,
+    fetch_insights: bool = True,
+    garder: Callable[[str], bool] | None = None,
+) -> list[ScrapedArticle]:
+    """`garder` : filtre de titre de la source, appliqué avant d'ouvrir le lien."""
     html = await fetch_html(list_url)
     soup = BeautifulSoup(html, "lxml")
     base_host = urlparse(list_url).netloc
@@ -157,6 +163,8 @@ async def scrape_generic_listing(list_url: str, fetch_insights: bool = True) -> 
                 title = re.sub(r"\s+", " ", title)
 
         if len(title) < 12 or not _looks_like_article(url, base_host):
+            continue
+        if garder and not garder(title):
             continue
 
         url = canonical_article_url(url)

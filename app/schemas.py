@@ -2,6 +2,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal
 
+from app.filtre_titre import termes as _termes_filtre
 from pydantic import BaseModel, Field, HttpUrl, ValidationInfo, field_validator, model_validator
 
 
@@ -33,6 +34,13 @@ class SiteCreate(BaseModel):
     enabled: bool = True
     keywords: list[str] = Field(default_factory=list)
     keywords_mode: KeywordsMode = "any"
+    # Sources HTML : ne garder que les liens dont le titre contient un de ces termes.
+    title_filter: list[str] = Field(default_factory=list)
+
+    @field_validator("title_filter", mode="before")
+    @classmethod
+    def coerce_title_filter(cls, v: Any) -> list[str]:
+        return _termes_filtre(v)
 
     @field_validator("keywords", mode="before")
     @classmethod
@@ -96,6 +104,12 @@ class SiteUpdate(BaseModel):
     enabled: bool | None = None
     keywords: list[str] | None = None
     keywords_mode: KeywordsMode | None = None
+    title_filter: list[str] | None = None
+
+    @field_validator("title_filter", mode="before")
+    @classmethod
+    def coerce_title_filter(cls, v: Any) -> list[str] | None:
+        return None if v is None else _termes_filtre(v)
 
     @field_validator("keywords", mode="before")
     @classmethod
@@ -138,6 +152,7 @@ class SiteOut(BaseModel):
     parent_site_id: int | None = None
     keywords: list[str] = Field(default_factory=list)
     keywords_mode: KeywordsMode = "any"
+    title_filter: list[str] = Field(default_factory=list)
 
 
 class ArticleOut(BaseModel):

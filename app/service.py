@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg2.extras
 
+from app import filtre_titre
 from app.db import db_cursor
 from app.scrapers.analyze import analyze_article_page
 from app.llm_key_points import extract_key_points, normalize_key_points
@@ -58,6 +59,7 @@ def _row_to_site(row: dict) -> dict:
         "article_count": row.get("article_count", 0),
         "parent_site_id": row.get("parent_site_id"),
         "keywords": _normalize_keywords(row.get("keywords")),
+        "title_filter": filtre_titre.termes(row.get("title_filter")),
         "keywords_mode": mode,
     }
 
@@ -99,6 +101,7 @@ def create_site(
     enabled: bool,
     keywords: list[str] | None = None,
     keywords_mode: str = "any",
+    title_filter: list[str] | None = None,
 ) -> dict:
     kw = _normalize_keywords(keywords)
     if scraper_type == "rss" and not kw:
@@ -108,18 +111,26 @@ def create_site(
     with db_cursor() as cur:
         cur.execute(
             """
-            INSERT INTO scraper_sites (name, url, scraper_type, enabled, keywords, keywords_mode)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO scraper_sites (name, url, scraper_type, enabled, keywords, keywords_mode, title_filter)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING *
             """,
-            (name, url, scraper_type, enabled, psycopg2.extras.Json(kw), mode),
+            (
+                name,
+                url,
+                scraper_type,
+                enabled,
+                psycopg2.extras.Json(kw),
+                mode,
+                psycopg2.extras.Json(filtre_titre.termes(title_filter)),
+            ),
         )
         row = cur.fetchone()
         return _row_to_site({**row, "article_count": 0})
 
 
 def update_site(site_id: int, fields: dict) -> dict | None:
-    allowed = {"name", "url", "scraper_type", "enabled", "keywords", "keywords_mode"}
+    allowed = {"name", "url", "scraper_type", "enabled", "keywords", "keywords_mode", "title_filter"}
     updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
     if not updates:
         return get_site(site_id)
@@ -131,6 +142,9 @@ def update_site(site_id: int, fields: dict) -> dict | None:
     if "keywords" in updates:
         updates["keywords"] = _normalize_keywords(updates["keywords"])
         updates["keywords"] = psycopg2.extras.Json(updates["keywords"])
+
+    if "title_filter" in updates:
+        updates["title_filter"] = psycopg2.extras.Json(filtre_titre.termes(updates["title_filter"]))
 
     if "keywords_mode" in updates and updates["keywords_mode"] not in ("any", "all"):
         updates["keywords_mode"] = "any"
@@ -158,7 +172,8 @@ def update_site(site_id: int, fields: dict) -> dict | None:
             updates,
         )
         row = cur.fetchone()
-        return get_site(site_id) if row else None
+    # Relu après le commit : une autre connexion ne voit pas encore la modification dans la transaction.
+    return get_site(site_id) if row else None
 
 
 def delete_site(site_id: int) -> bool:
@@ -272,11 +287,18 @@ async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[Scraped
             keywords=keywords,
             keywords_mode=site.get("keywords_mode") or "any",
         )
+    # Filtre de titre (pages carrières) : appliqué avant d'ouvrir chaque lien.
+    filtre = filtre_titre.termes(site.get("title_filter"))
     if scraper_type == "gartner" or "gartner.com" in list_url:
-        return await scrape_gartner_listing(list_url, fetch_insights=fetch_insights)
+        articles = await scrape_gartner_listing(list_url, fetch_insights=fetch_insights)
+        return [a for a in articles if filtre_titre.titre_retenu(a.title, filtre)] if filtre else articles
     if is_linkedin_post(list_url):
         return await scrape_linkedin_post(list_url)
-    return await scrape_generic_listing(list_url, fetch_insights=fetch_insights)
+    return await scrape_generic_listing(
+        list_url,
+        fetch_insights=fetch_insights,
+        garder=lambda titre: filtre_titre.titre_retenu(titre, filtre),
+    )
 
 
 async def _add_linked_sources(site: dict, articles: list[ScrapedArticle]) -> int:

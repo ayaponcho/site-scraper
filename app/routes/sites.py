@@ -29,6 +29,7 @@ def post_site(body: SiteCreate):
             enabled=body.enabled,
             keywords=body.keywords,
             keywords_mode=body.keywords_mode,
+            title_filter=body.title_filter,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
