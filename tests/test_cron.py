@@ -25,13 +25,14 @@ def utc(*champs):
 @pytest.mark.parametrize(
     ("maintenant", "du", "prochain"),
     [
-        (utc(2026, 12, 17, 3, 59), date(2026, 12, 16), utc(2026, 12, 17, 4)),
-        (utc(2026, 12, 17, 4, 0), date(2026, 12, 17), utc(2026, 12, 18, 4)),
+        # 9 h 29 à Maurice : le passage du jour n'a pas encore eu lieu.
+        (utc(2026, 12, 17, 5, 29), date(2026, 12, 16), utc(2026, 12, 17, 5, 30)),
+        (utc(2026, 12, 17, 5, 30), date(2026, 12, 17), utc(2026, 12, 18, 5, 30)),
         # 22 h UTC : déjà le lendemain à Maurice.
-        (utc(2026, 12, 17, 22, 0), date(2026, 12, 17), utc(2026, 12, 18, 4)),
+        (utc(2026, 12, 17, 22, 0), date(2026, 12, 17), utc(2026, 12, 18, 5, 30)),
     ],
 )
-def test_huit_heures_a_maurice(maintenant, du, prochain):
+def test_neuf_heures_trente_a_maurice(maintenant, du, prochain):
     assert cron.dernier_jour_du(maintenant) == du
     assert cron.prochain_passage(maintenant) == prochain
 
@@ -122,7 +123,6 @@ def test_derniers_ajouts_puis_les_suivants(base):
 
 
 @avec_base
-@avec_base
 def test_rotation_des_pages_carrieres(base):
     cur, appels = base
     cur.execute(
@@ -150,6 +150,7 @@ def test_rotation_des_pages_carrieres(base):
     assert cron.etat()["a_reprendre"] == 0
 
 
+@avec_base
 def test_quantite_enregistree(base, client):
     _, appels = base
     assert client.patch("/v1/cron", json={"quantite": 1}).json()["quantite"] == 1
@@ -173,7 +174,7 @@ def test_un_seul_passage_par_jour(base, monkeypatch):
         await asyncio.sleep(0.3)
         await cron.arreter()
 
-    # Juste installé : aucun passage avant le prochain 8 h.
+    # Juste installé : aucun passage avant le prochain 9 h 30.
     asyncio.run(surveiller())
     assert appels == []
     cur.execute("UPDATE scraper_cron SET dernier_jour = dernier_jour - 1")
@@ -197,3 +198,7 @@ def test_migration_identique_au_code():
         pytest.skip("dépôt backend absent")
     sans_blancs = lambda t: "".join(l for l in t.split("\n") if not l.startswith("--")).split()
     assert sans_blancs(sql.read_text("utf-8")) == sans_blancs(cron.TABLES_SQL)
+
+
+def test_expression_a_9_h_30():
+    assert cron.EXPRESSION == "30 9 * * *"

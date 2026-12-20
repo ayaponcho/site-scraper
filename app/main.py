@@ -20,7 +20,7 @@ from app import analyse_manuelle
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.32"
+APP_VERSION = "0.3.33"
 
 
 @asynccontextmanager

@@ -1,4 +1,4 @@
-"""Passage quotidien de la veille : scrape les derniers ajouts encore « À traiter »."""
+"""Passage quotidien de la veille, à 9 h 30 (Maurice) : scrape les derniers ajouts encore « À traiter »."""
 import asyncio
 import logging
 from datetime import date, datetime, time, timedelta, timezone
@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 
 # UTC+4 toute l'année : pas de base de fuseaux à installer dans l'image.
 MAURICE = timezone(timedelta(hours=4), "Indian/Mauritius")
-HEURE = 8
-EXPRESSION = f"0 {HEURE} * * *"
+HEURE = time(9, 30)
+EXPRESSION = f"{HEURE.minute} {HEURE.hour} * * *"
 NOM = "Veille — scraper les sources à traiter"
 QUANTITE_MAX = 50
 PAUSE_SECONDES = 30
@@ -64,16 +64,16 @@ def _maintenant() -> datetime:
 def dernier_jour_du(maintenant: datetime) -> date:
     """Jour du dernier passage qui aurait dû avoir lieu."""
     local = maintenant.astimezone(MAURICE)
-    return local.date() if local.hour >= HEURE else local.date() - timedelta(days=1)
+    return local.date() if local.time() >= HEURE else local.date() - timedelta(days=1)
 
 
 def prochain_passage(maintenant: datetime) -> datetime:
     jour = dernier_jour_du(maintenant) + timedelta(days=1)
-    return datetime.combine(jour, time(HEURE), MAURICE)
+    return datetime.combine(jour, HEURE, MAURICE)
 
 
 def preparer() -> None:
-    """Au démarrage. L'installation n'est pas un passage manqué : le premier a lieu au prochain 8 h."""
+    """Au démarrage. L'installation n'est pas un passage manqué : le premier a lieu au prochain 9 h 30."""
     with db_cursor() as cur:
         cur.execute(TABLES_SQL)
         cur.execute(
@@ -233,12 +233,12 @@ def _signaler_echec(tache: asyncio.Task) -> None:
 
 
 def forcer() -> bool:
-    """Faux si un passage est déjà en cours. Ne remplace pas le passage de 8 h."""
+    """Faux si un passage est déjà en cours. Ne remplace pas le passage de 9 h 30."""
     return _lancer("manuel")
 
 
 async def _surveiller() -> None:
-    """Passe à 8 h, ou au retour du service s'il était arrêté à ce moment-là."""
+    """Passe à 9 h 30, ou au retour du service s'il était arrêté à ce moment-là."""
     pret = False
     while True:
         try:
