@@ -18,7 +18,7 @@ from app import url_recherche
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.28"
+APP_VERSION = "0.3.29"
 
 
 @asynccontextmanager
