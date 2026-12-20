@@ -107,6 +107,7 @@ def create_site(
     keywords_mode: str = "any",
     title_filter: list[str] | None = None,
     update_frequency: dict | None = None,
+    search_url: str | None = None,
 ) -> dict:
     kw = _normalize_keywords(keywords)
     if scraper_type == "rss" and not kw:
@@ -124,6 +125,9 @@ def create_site(
         psycopg2.extras.Json(filtre_titre.termes(title_filter)),
     ]
     # Sans fréquence, la colonne garde null (défaut) : pas besoin de la nommer.
+    if search_url:
+        colonnes.append("search_url")
+        valeurs.append(search_url)
     if update_frequency is not None:
         colonnes.append("update_frequency")
         valeurs.append(psycopg2.extras.Json(update_frequency))

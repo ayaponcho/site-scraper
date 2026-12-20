@@ -30,6 +30,7 @@ def post_site(body: SiteCreate):
             keywords=body.keywords,
             keywords_mode=body.keywords_mode,
             title_filter=body.title_filter,
+            search_url=body.search_url,
             update_frequency=body.update_frequency,
         )
     except ValueError as exc:

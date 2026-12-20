@@ -45,6 +45,8 @@ class SiteCreate(BaseModel):
     keywords_mode: KeywordsMode = "any"
     # Sources HTML : ne garder que les liens dont le titre contient un de ces termes.
     title_filter: list[str] = Field(default_factory=list)
+    # Site carrières : page de recherche des offres, en secours de `url`. Voir app/url_recherche.py.
+    search_url: str | None = None
     # Absent ou null : fréquence par défaut. Voir app/frequence.py.
     update_frequency: dict | None = None
 
@@ -52,6 +54,11 @@ class SiteCreate(BaseModel):
     @classmethod
     def coerce_title_filter(cls, v: Any) -> list[str]:
         return _termes_filtre(v)
+
+    @field_validator("search_url", mode="before")
+    @classmethod
+    def coerce_search_url(cls, v: Any) -> str | None:
+        return _valider_url_recherche(v) or None
 
     @field_validator("update_frequency", mode="before")
     @classmethod

@@ -245,8 +245,17 @@ async def scrape_generic_listing(
     `url_recherche` : page de recherche des offres, lue si l'URL de la source n'en donne aucune même rendue
     (accueil carrières qui ne liste que des rubriques).
     """
-    liens = _liens(await fetch_html(list_url), list_url, offres)
-    if offres and not _seulement_les_offres(liens, list_url):
+    try:
+        html = await fetch_html(list_url)
+    except Exception:
+        # Page carrières en erreur (404, 403…) : sa page de recherche peut encore donner les offres.
+        trouvees = await _offres_de_la_recherche(url_recherche) if offres and url_recherche else []
+        if not trouvees:
+            raise
+        html, liens = "", trouvees
+    else:
+        liens = _liens(html, list_url, offres)
+    if html and offres and not _seulement_les_offres(liens, list_url):
         # Après rendu, seules les offres : les rubriques (`/go/young-professionals/…`) ne donneraient pas de fiche.
         trouvees = _seulement_les_offres(await _liens_apres_javascript(list_url), list_url)
         if not trouvees and url_recherche:

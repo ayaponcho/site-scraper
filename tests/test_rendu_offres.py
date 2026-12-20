@@ -161,3 +161,72 @@ def test_validation_url_de_recherche():
     assert SiteUpdate().search_url is None
     with pytest.raises(ValueError):
         SiteUpdate(search_url="jobs.engie.com/search")
+
+
+def test_creation_avec_url_de_recherche():
+    import pytest
+    from app.schemas import SiteCreate
+
+    base = {"name": "Engie", "url": "https://jobs.engie.com/"}
+    assert SiteCreate(**base, search_url=" https://jobs.engie.com/search/?q= ").search_url == "https://jobs.engie.com/search/?q="
+    assert SiteCreate(**base, search_url="").search_url is None
+    assert SiteCreate(**base).search_url is None
+    with pytest.raises(ValueError):
+        SiteCreate(**base, search_url="pas une url")
+
+
+def test_create_site_ecrit_la_colonne(monkeypatch):
+    requetes = []
+
+    class Curseur:
+        def execute(self, sql, valeurs=None):
+            requetes.append((sql, valeurs))
+
+        def fetchone(self):
+            return {"id": 1, "name": "Engie", "url": "https://jobs.engie.com/", "scraper_type": "generic",
+                    "enabled": True, "last_scraped_at": None, "created_at": None,
+                    "search_url": "https://jobs.engie.com/search/?q="}
+
+    class Contexte:
+        def __enter__(self):
+            return Curseur()
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(service, "db_cursor", lambda: Contexte())
+    site = service.create_site("Engie", "https://jobs.engie.com/", "generic", True,
+                               search_url="https://jobs.engie.com/search/?q=")
+    sql, valeurs = requetes[0]
+    assert "search_url" in sql and "https://jobs.engie.com/search/?q=" in valeurs
+    assert site["search_url"] == "https://jobs.engie.com/search/?q="
+
+
+def test_page_carrieres_en_erreur_lit_l_url_de_recherche(monkeypatch):
+    from fastapi import HTTPException
+
+    async def fetch(url, guard=None):
+        if url == ACCUEIL:
+            raise HTTPException(status_code=502, detail="Page introuvable (404)")
+        return RENDU
+
+    monkeypatch.setattr(generic, "fetch_html", fetch)
+    articles = asyncio.run(
+        generic.scrape_generic_listing(ACCUEIL, fetch_insights=False, offres=True, url_recherche=LISTE)
+    )
+    assert [a.title for a in articles] == ["Bauingenieur/in Wasserbau (m/w/d)", "Market Analyst - Madrid"]
+
+
+def test_page_carrieres_en_erreur_sans_secours_garde_l_erreur(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+
+    async def fetch(url, guard=None):
+        raise HTTPException(status_code=502, detail="Page introuvable (404)")
+
+    _brancher(monkeypatch, STATIQUE, rendu=STATIQUE)
+    monkeypatch.setattr(generic, "fetch_html", fetch)
+    with pytest.raises(HTTPException):
+        asyncio.run(generic.scrape_generic_listing(ACCUEIL, fetch_insights=False, offres=True, url_recherche=LISTE))
+    with pytest.raises(HTTPException):
+        asyncio.run(generic.scrape_generic_listing(ACCUEIL, fetch_insights=False, offres=False))
