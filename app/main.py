@@ -19,7 +19,7 @@ from app import source_refusee
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.30"
+APP_VERSION = "0.3.31"
 
 
 @asynccontextmanager

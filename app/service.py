@@ -13,6 +13,7 @@ from app.scrapers.gartner import scrape_gartner_listing
 from app.scrapers.generic import scrape_generic_listing
 from app.scrapers.linkedin_links import cle_url, nom_source
 from app.scrapers.linkedin_post import is_linkedin_post, scrape_linkedin_post
+from app.scrapers.workday import est_workday, scrape_workday_listing
 from app.scrapers.render import is_public_url
 from app.sources_manuelles import refuser_si_manuelle
 from app.scrapers.rss import scrape_rss_feed
@@ -325,6 +326,11 @@ async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[Scraped
         return [a for a in articles if filtre_titre.titre_retenu(a.title, filtre)] if filtre else articles
     if is_linkedin_post(list_url):
         return await scrape_linkedin_post(list_url)
+    # Workday : API JSON, l'URL de recherche d'abord (ses filtres), sinon l'URL de la source.
+    url_recherche = site.get("search_url") if est_offres_internes(site) else None
+    workday = next((u for u in (url_recherche, list_url) if est_workday(u)), None)
+    if workday:
+        return await scrape_workday_listing(workday, garder=lambda titre: filtre_titre.titre_retenu(titre, filtre))
     return await scrape_generic_listing(
         list_url,
         fetch_insights=fetch_insights,
