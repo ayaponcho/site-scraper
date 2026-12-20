@@ -107,7 +107,7 @@ def test_service_passe_offres_pour_un_site_carrieres(monkeypatch):
     assert appels == [(True, LISTE), (False, None)]
 
 
-def test_accueil_sans_offre_lit_l_url_de_recherche(monkeypatch):
+def test_url_de_recherche_lue_en_premier(monkeypatch):
     lues: list[str] = []
     rendus: list[str] = []
 
@@ -128,20 +128,32 @@ def test_accueil_sans_offre_lit_l_url_de_recherche(monkeypatch):
     articles = asyncio.run(
         generic.scrape_generic_listing(ACCUEIL, fetch_insights=False, offres=True, url_recherche=LISTE)
     )
-    assert lues == [ACCUEIL, LISTE]
-    assert rendus == [ACCUEIL, LISTE]
+    # La recherche donne les offres : l'accueil n'est jamais appelé.
+    assert lues == [LISTE]
+    assert rendus == [LISTE]
     assert [a.title for a in articles] == ["Bauingenieur/in Wasserbau (m/w/d)", "Market Analyst - Madrid"]
 
 
-def test_url_de_recherche_ignoree_si_l_accueil_donne_des_offres(monkeypatch):
-    rendus = _brancher(monkeypatch, DANONE)
-    articles = asyncio.run(
-        generic.scrape_generic_listing(
-            "https://careers.danone.example/fr-global/jobs.html", fetch_insights=False, offres=True, url_recherche=LISTE
-        )
-    )
-    assert rendus == []
-    assert len(articles) == 2
+def test_recherche_sans_offre_lit_l_accueil(monkeypatch):
+    lues: list[str] = []
+    danone = "https://careers.danone.example/fr-global/jobs.html"
+
+    async def fetch(url, guard=None):
+        lues.append(url)
+        return DANONE if url == danone else STATIQUE
+
+    async def rendre(url):
+        return STATIQUE
+
+    async def publique(url):
+        return True
+
+    monkeypatch.setattr(generic, "fetch_html", fetch)
+    monkeypatch.setattr(render, "render_html", rendre)
+    monkeypatch.setattr(render, "is_public_url", publique)
+    articles = asyncio.run(generic.scrape_generic_listing(danone, fetch_insights=False, offres=True, url_recherche=LISTE))
+    assert lues == [LISTE, danone]
+    assert [a.title for a in articles] == ["Cooler Admin - Lagos", "Documentation Officer"]
 
 
 def test_recherche_vide_garde_les_rubriques(monkeypatch):

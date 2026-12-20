@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg2.extras
 
-from app import filtre_titre
+from app import filtre_titre, source_refusee
 from app.db import db_cursor
 from app.scrapers.analyze import analyze_article_page
 from app.llm_key_points import extract_key_points, normalize_key_points
@@ -62,6 +62,8 @@ def _row_to_site(row: dict) -> dict:
         "keywords": _normalize_keywords(row.get("keywords")),
         "title_filter": filtre_titre.termes(row.get("title_filter")),
         "search_url": row.get("search_url") or None,
+        # Le site a répondu 403 : voir app/source_refusee.py.
+        "refused_at": row.get("refused_at"),
         # Vide : fréquence par défaut (app/frequence.py).
         "update_frequency": row.get("update_frequency"),
         "keywords_mode": mode,
@@ -162,6 +164,9 @@ def update_site(site_id: int, fields: dict) -> dict | None:
     if "search_url" in updates:
         # "" : URL de recherche retirée.
         updates["search_url"] = updates["search_url"] or None
+        # Nouvelle URL de recherche : la source refusée (403) repart, le scrape suivant passe par elle.
+        if updates["search_url"] and updates["search_url"] != current.get("search_url"):
+            updates["refused_at"] = None
 
     if "title_filter" in updates:
         updates["title_filter"] = psycopg2.extras.Json(filtre_titre.termes(updates["title_filter"]))
@@ -502,8 +507,17 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
         raise ValueError("Site not found")
     # collective.work… : bloqué depuis le serveur, la page se relit à la main.
     refuser_si_manuelle(site["url"])
+    source_refusee.refuser_si_bloquee(site)
 
-    articles = await _scrape_site_listing(site, fetch_insights=fetch_insights)
+    try:
+        articles = await _scrape_site_listing(site, fetch_insights=fetch_insights)
+    except Exception as exc:
+        # 403 : la source passe « refusée » et ne sera plus relancée tant qu'aucune URL de recherche ne la débloque.
+        if source_refusee.est_un_refus(exc):
+            source_refusee.noter(site_id, refusee=True)
+        raise
+    if site.get("refused_at"):
+        source_refusee.noter(site_id, refusee=False)
     # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.
     new_sources = await _add_linked_sources(site, articles)
     new_count, updated_count = enregistrer_articles(site_id, articles)

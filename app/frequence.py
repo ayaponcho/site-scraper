@@ -19,6 +19,7 @@ from datetime import date, datetime, time, timedelta
 from app import cron, service
 from app.db import db_cursor
 from app.scrapers.linkedin_post import is_linkedin_post
+from app.source_refusee import SQL_PAS_REFUSEE
 from app.sources_manuelles import SQL_PAS_MANUELLE
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,7 @@ def _sources() -> list[dict]:
                    f.creneau, f.debut, f.fin, f.ok, f.erreur, f.nouveaux, f.auteur
             FROM scraper_sites s
             LEFT JOIN scraper_frequences f ON f.site_id = s.id
-            WHERE s.enabled AND {SQL_PAS_MANUELLE}
+            WHERE s.enabled AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE}
             ORDER BY s.name
             """
         )

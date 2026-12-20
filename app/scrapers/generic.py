@@ -242,26 +242,19 @@ async def scrape_generic_listing(
 
     `offres` : site carrières (« recrutement » et « interne »). Les liens d'offre courts sont gardés, et si le
     HTML reçu n'en contient aucun (liste chargée en JavaScript, SuccessFactors…), la page est rendue dans Chromium.
-    `url_recherche` : page de recherche des offres, lue si l'URL de la source n'en donne aucune même rendue
-    (accueil carrières qui ne liste que des rubriques).
+    `url_recherche` : page de recherche des offres, lue en premier quand elle est renseignée. L'URL de la source
+    n'est lue que si la recherche ne donne aucune offre (page carrières qui refuse le serveur, accueil qui ne
+    liste que des rubriques…).
     """
-    try:
+    liens = (await _offres_de_la_recherche(url_recherche)) if offres and url_recherche else []
+    if not liens:
         html = await fetch_html(list_url)
-    except Exception:
-        # Page carrières en erreur (404, 403…) : sa page de recherche peut encore donner les offres.
-        trouvees = await _offres_de_la_recherche(url_recherche) if offres and url_recherche else []
-        if not trouvees:
-            raise
-        html, liens = "", trouvees
-    else:
         liens = _liens(html, list_url, offres)
-    if html and offres and not _seulement_les_offres(liens, list_url):
-        # Après rendu, seules les offres : les rubriques (`/go/young-professionals/…`) ne donneraient pas de fiche.
-        trouvees = _seulement_les_offres(await _liens_apres_javascript(list_url), list_url)
-        if not trouvees and url_recherche:
-            trouvees = await _offres_de_la_recherche(url_recherche)
-        if trouvees:
-            liens = trouvees
+        if offres and not _seulement_les_offres(liens, list_url):
+            # Après rendu, seules les offres : les rubriques (`/go/young-professionals/…`) ne donneraient pas de fiche.
+            trouvees = _seulement_les_offres(await _liens_apres_javascript(list_url), list_url)
+            if trouvees:
+                liens = trouvees
 
     seen: set[str] = set()
     articles: list[ScrapedArticle] = []

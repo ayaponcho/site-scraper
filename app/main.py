@@ -15,10 +15,11 @@ from app import filtre_titre
 from app import frequence
 from app import cron, service
 from app import url_recherche
+from app import source_refusee
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.29"
+APP_VERSION = "0.3.30"
 
 
 @asynccontextmanager
@@ -26,6 +27,7 @@ async def lifespan(_: FastAPI):
     collecte.ensure_table()
     filtre_titre.ensure_column()
     url_recherche.ensure_column()
+    source_refusee.ensure_column()
     frequence.ensure_tables()
     cron.demarrer()
     frequence.demarrer()

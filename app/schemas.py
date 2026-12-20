@@ -192,6 +192,8 @@ class SiteOut(BaseModel):
     title_filter: list[str] = Field(default_factory=list)
     search_url: str | None = None
     update_frequency: dict | None = None
+    # Le site a répondu 403 : plus de relance tant que l'URL de recherche n'est pas renseignée.
+    refused_at: datetime | None = None
 
 
 class ArticleOut(BaseModel):
