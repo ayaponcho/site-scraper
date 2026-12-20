@@ -10,6 +10,7 @@ from app import service
 from app.db import db_cursor
 from app.scrape_errors import rethrow_as_http
 from app.scrapers.linkedin_post import is_linkedin_post
+from app.analyse_manuelle import SQL_PAS_EN_MANUEL
 from app.source_refusee import SQL_PAS_REFUSEE
 from app.sources_manuelles import SQL_PAS_MANUELLE
 
@@ -94,9 +95,9 @@ def etat() -> dict:
             f"""
             SELECT quantite, origine, debut, fin, resultats,
                    (SELECT count(*)::int FROM scraper_sites s
-                    WHERE s.enabled AND s.last_scraped_at IS NULL AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE}) AS a_traiter,
+                    WHERE s.enabled AND s.last_scraped_at IS NULL AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE} AND {SQL_PAS_EN_MANUEL}) AS a_traiter,
                    (SELECT count(*)::int FROM scraper_sites s
-                    WHERE s.enabled AND {_A_REPRENDRE} AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE}) AS a_reprendre
+                    WHERE s.enabled AND {_A_REPRENDRE} AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE} AND {SQL_PAS_EN_MANUEL}) AS a_reprendre
             FROM scraper_cron WHERE id = 1
             """,
             _PARAMS_REPRISE,
@@ -142,7 +143,7 @@ def _choisir() -> list[dict]:
             SELECT s.id, s.name, s.url
             FROM scraper_sites s
             LEFT JOIN scraper_cron_essais e ON e.site_id = s.id
-            WHERE s.enabled AND (s.last_scraped_at IS NULL OR {_A_REPRENDRE}) AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE}
+            WHERE s.enabled AND (s.last_scraped_at IS NULL OR {_A_REPRENDRE}) AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE} AND {SQL_PAS_EN_MANUEL}
             ORDER BY (s.last_scraped_at IS NOT NULL OR e.essaye_le IS NOT NULL),
                      COALESCE(e.essaye_le, s.last_scraped_at) ASC,
                      s.created_at DESC, s.id DESC

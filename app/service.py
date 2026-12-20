@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg2.extras
 
-from app import filtre_titre, source_refusee
+from app import analyse_manuelle, filtre_titre, source_refusee
 from app.db import db_cursor
 from app.scrapers.analyze import analyze_article_page
 from app.llm_key_points import extract_key_points, normalize_key_points
@@ -65,6 +65,9 @@ def _row_to_site(row: dict) -> dict:
         "search_url": row.get("search_url") or None,
         # Le site a répondu 403 : voir app/source_refusee.py.
         "refused_at": row.get("refused_at"),
+        # Analyse « manuel » : raison, et depuis quand. Voir app/analyse_manuelle.py.
+        "manual_reason": row.get("manual_reason") or None,
+        "manual_since": row.get("manual_since"),
         # Vide : fréquence par défaut (app/frequence.py).
         "update_frequency": row.get("update_frequency"),
         "keywords_mode": mode,
@@ -524,6 +527,8 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
         raise
     if site.get("refused_at"):
         source_refusee.noter(site_id, refusee=False)
+    if site.get("manual_reason"):
+        analyse_manuelle.lever(site_id)
     # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.
     new_sources = await _add_linked_sources(site, articles)
     new_count, updated_count = enregistrer_articles(site_id, articles)

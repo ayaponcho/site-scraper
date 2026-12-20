@@ -194,6 +194,9 @@ class SiteOut(BaseModel):
     update_frequency: dict | None = None
     # Le site a répondu 403 : plus de relance tant que l'URL de recherche n'est pas renseignée.
     refused_at: datetime | None = None
+    # Analyse « manuel » : à relire à la main (lien sans texte, post sans offre…). Plus de passage automatique.
+    manual_reason: str | None = None
+    manual_since: datetime | None = None
 
 
 class ArticleOut(BaseModel):
