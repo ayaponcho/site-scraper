@@ -94,6 +94,7 @@ def _resume(offre: OffreLue) -> str | None:
 def mark_read(url: str, site_id: int | None = None, offre: OffreLue | None = None) -> dict:
     """Page enregistrée par l'extension : elle sort de la liste et ses sources deviennent « Traitée ».
 
+    Une source en analyse « manuel » (email des sources à traiter à la main) ou refusée (403) quitte cet état.
     Avec une offre, son contenu devient l'article de la source, ajoutée si elle manque.
     """
     key = page_key(url)
@@ -113,11 +114,15 @@ def mark_read(url: str, site_id: int | None = None, offre: OffreLue | None = Non
             sources = [cur.fetchone()]
             source_ajoutee = True
         site_ids = [row["id"] for row in sources]
-        if not offre:
-            cur.execute(
-                "UPDATE scraper_sites SET last_scraped_at = NOW(), updated_at = NOW() WHERE id = ANY(%s)",
-                (site_ids,),
-            )
+        cur.execute(
+            """
+            UPDATE scraper_sites
+               SET last_scraped_at = NOW(), updated_at = NOW(),
+                   manual_reason = NULL, manual_since = NULL, refused_at = NULL
+             WHERE id = ANY(%s)
+            """,
+            (site_ids,),
+        )
     if offre:
         # L'adresse de la source, pas celle de la page : un second clic retrouve le même article.
         for source in sources:

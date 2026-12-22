@@ -46,6 +46,16 @@ def test_marque_lue(monkeypatch):
         ("https://www.collective.work/jobs/fr/dev-v3i2", "https://www.collective.work/jobs/fr/dev-v3i3", False),
         ("https://www.linkedin.com/jobs/search/?keywords=a", "https://www.linkedin.com/jobs/search/?keywords=b", False),
         ("https://notlinkedin.com/jobs/view/4012", "https://www.linkedin.com/jobs/view/4012", False),
+        (
+            "https://www.linkedin.com/posts/venturatiago_wnqfamily-share-7539625693828145152-Z1tQ",
+            "https://www.linkedin.com/feed/update/urn:li:share:7539625693828145152/",
+            True,
+        ),
+        (
+            "https://www.linkedin.com/posts/venturatiago_wnqfamily-share-7539625693828145152-Z1tQ",
+            "https://www.linkedin.com/posts/autre_post-activity-7539625693828145999-AbCd",
+            False,
+        ),
     ],
 )
 def test_meme_page(a, b, meme):
@@ -70,13 +80,16 @@ def test_page_enregistree_traite_la_source(monkeypatch):
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
     r = client.post("/v1/extension-urls/read", json={"url": "https://www.collective.work/jobs/fr/dev?utm=1"})
     assert r.json()["site_ids"] == [40]
-    assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([40],), ([7],)]
+    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [([40],), ([7],)]
+    # Une source en analyse « manuel » ou refusée quitte cet état pour afficher « Traitée ».
+    maj = next(sql for sql, _ in requetes if sql.lstrip().startswith("UPDATE scraper_sites"))
+    assert "manual_reason = NULL" in maj and "refused_at = NULL" in maj and "last_scraped_at = NOW()" in maj
 
     # Adresse redirigée : l'id de la source suffit.
     requetes.clear()
     r = client.post("/v1/extension-urls/read", json={"url": "https://autre.example/nouvelle", "site_id": 41})
     assert r.json()["site_ids"] == [41]
-    assert [p for sql, p in requetes if sql.startswith("UPDATE")] == [([41],), ([8],)]
+    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [([41],), ([8],)]
 
 
 def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):

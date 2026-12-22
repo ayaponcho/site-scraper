@@ -25,6 +25,10 @@ def page_key(url: str) -> str:
     offre = re.search(r"/jobs/view/(?:[^/]*-)?(\d+)", path)
     if host == "linkedin.com" and offre:
         return f"{host}/jobs/view/{offre[1]}"
+    # Même post LinkedIn : `/posts/…-activity-123` et `/feed/update/urn:li:activity:123`.
+    if host == "linkedin.com" and re.match(r"^/(posts|feed/update)/.", path):
+        ident = re.search(r"(?:activity|ugcPost|share)[-:](\d{10,})", path, re.IGNORECASE)
+        return f"{host}/post/{ident.group(1) if ident else path.rstrip('/').lower()}"
     # Une liste ou une recherche n'est la même page qu'avec les mêmes paramètres.
     liste = re.search(r"/(search|search-results|matches)\b", path)
     return host + path.rstrip("/") + (f"?{parsed.query}" if liste and parsed.query else "")
