@@ -216,11 +216,25 @@ class AuthorOut(BaseModel):
     url: str
 
 
+class FichesOffres(BaseModel):
+    """Bilan du backend : fiches mission Presales des offres relues. `erreur` : le backend n'a pas répondu."""
+
+    avecTexte: int = 0
+    creees: int = 0
+    existantes: int = 0
+    pasUneOffre: list[str] = []
+    echecs: list[str] = []
+    reportees: int = 0
+    erreur: str | None = None
+
+
 class OffresRelues(BaseModel):
     relues: int
     # Offres dont la page a donné le texte de la mission.
     avec_texte: int
     echecs: list[str] = []
+    # Null : appel au backend non configuré, le front crée alors les fiches.
+    fiches: FichesOffres | None = None
 
 
 class ScrapeResult(BaseModel):

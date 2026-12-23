@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg2.extras
 
-from app import analyse_manuelle, filtre_titre, source_refusee
+from app import analyse_manuelle, fiches_mission, filtre_titre, source_refusee
 from app.db import db_cursor
 from app.scrapers.analyze import analyze_article_page
 from app.llm_key_points import extract_key_points, normalize_key_points
@@ -532,7 +532,10 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
     # Avant les articles : en cas d'échec ici, la source reste à traiter et peut être relancée.
     new_sources = await _add_linked_sources(site, articles)
     new_count, updated_count = enregistrer_articles(site_id, articles)
-    offres = await _relire_offres(site_id) if est_offres_internes(site) else None
+    offres = None
+    if est_offres_internes(site):
+        relues = await _relire_offres(site_id)
+        offres = relues and {**relues, "fiches": await fiches_mission.creer_fiches(site_id)}
     return {
         "site_id": site_id,
         "new_articles": new_count,

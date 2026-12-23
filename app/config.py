@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     linkedin_session_cookie_name: str = "tgm_session"
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
+    # Backend Nest vu depuis ce conteneur (prod : http://app:3000). Vide : pas de fiche mission après un scrape.
+    backend_interne_url: str = ""
+    # Secret partagé avec le backend (header X-Cron-Secret), lu dans le même ../.env.
+    linkedin_publish_cron_secret: str = ""
 
     class Config:
         env_file = ".env"
