@@ -63,6 +63,7 @@ def _row_to_site(row: dict) -> dict:
         "keywords": _normalize_keywords(row.get("keywords")),
         "title_filter": filtre_titre.termes(row.get("title_filter")),
         "search_url": row.get("search_url") or None,
+        "alert_email": row.get("alert_email") or None,
         # Le site a répondu 403 : voir app/source_refusee.py.
         "refused_at": row.get("refused_at"),
         # Analyse « manuel » : raison, et depuis quand. Voir app/analyse_manuelle.py.
@@ -114,6 +115,7 @@ def create_site(
     title_filter: list[str] | None = None,
     update_frequency: dict | None = None,
     search_url: str | None = None,
+    alert_email: str | None = None,
 ) -> dict:
     kw = _normalize_keywords(keywords)
     if scraper_type == "rss" and not kw:
@@ -134,6 +136,9 @@ def create_site(
     if search_url:
         colonnes.append("search_url")
         valeurs.append(search_url)
+    if alert_email:
+        colonnes.append("alert_email")
+        valeurs.append(alert_email)
     if update_frequency is not None:
         colonnes.append("update_frequency")
         valeurs.append(psycopg2.extras.Json(update_frequency))
@@ -148,7 +153,17 @@ def create_site(
 
 
 def update_site(site_id: int, fields: dict) -> dict | None:
-    allowed = {"name", "url", "scraper_type", "enabled", "keywords", "keywords_mode", "title_filter", "search_url"}
+    allowed = {
+        "name",
+        "url",
+        "scraper_type",
+        "enabled",
+        "keywords",
+        "keywords_mode",
+        "title_filter",
+        "search_url",
+        "alert_email",
+    }
     updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
     # Fréquence : null est une valeur (retour au défaut), pas un champ absent.
     if "update_frequency" in fields:
@@ -171,6 +186,10 @@ def update_site(site_id: int, fields: dict) -> dict | None:
         # Nouvelle URL de recherche : la source refusée (403) repart, le scrape suivant passe par elle.
         if updates["search_url"] and updates["search_url"] != current.get("search_url"):
             updates["refused_at"] = None
+
+    if "alert_email" in updates:
+        # "" : adresse retirée.
+        updates["alert_email"] = updates["alert_email"] or None
 
     if "title_filter" in updates:
         updates["title_filter"] = psycopg2.extras.Json(filtre_titre.termes(updates["title_filter"]))
