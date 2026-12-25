@@ -48,7 +48,7 @@ class SiteCreate(BaseModel):
     title_filter: list[str] = Field(default_factory=list)
     # Site carrières : page de recherche des offres, en secours de `url`. Voir app/url_recherche.py.
     search_url: str | None = None
-    # Expéditeur des alertes d'offres, reçues sur tgm.deliv2@gmail.com. Voir app/alert_email.py.
+    # Expéditeurs des alertes d'offres, reçues sur tgm.deliv2@gmail.com. Plusieurs adresses séparées par une virgule. Voir app/alert_email.py.
     alert_email: str | None = None
     # Absent ou null : fréquence par défaut. Voir app/frequence.py.
     update_frequency: dict | None = None
@@ -138,7 +138,7 @@ class SiteUpdate(BaseModel):
     title_filter: list[str] | None = None
     # Site carrières : page de recherche des offres, en secours de `url`. "" : retirée. Voir app/url_recherche.py.
     search_url: str | None = None
-    # Expéditeur des alertes d'offres. "" : retirée. Voir app/alert_email.py.
+    # Expéditeurs des alertes d'offres. "" : retirées. Plusieurs adresses séparées par une virgule. Voir app/alert_email.py.
     alert_email: str | None = None
     # null : fréquence par défaut. Voir app/frequence.py.
     update_frequency: dict | None = None

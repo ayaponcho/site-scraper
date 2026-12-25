@@ -8,6 +8,13 @@ def test_adresse_nettoyee():
     assert valider("  Recruiting@JobAlerts.BureauVeritas.com ") == "recruiting@jobalerts.bureauveritas.com"
 
 
+def test_plusieurs_adresses():
+    assert (
+        valider(" Recruiting@JobAlerts.BureauVeritas.com, alertes@jobs.bureauveritas.com ; recruiting@jobalerts.bureauveritas.com ")
+        == "recruiting@jobalerts.bureauveritas.com, alertes@jobs.bureauveritas.com"
+    )
+
+
 def test_vide_retire_l_adresse():
     assert valider("") == ""
     assert valider("   ") == ""
