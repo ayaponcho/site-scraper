@@ -38,7 +38,7 @@ def test_toutes_les_routes_v1_sont_protegees():
     routes = [r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/v1")]
     assert len(routes) > 10
     ouvertes = [r.path for r in routes if exiger_session not in [d.call for d in r.dependant.dependencies]]
-    assert ouvertes == []
+    assert ouvertes == ["/v1/internal/articles/{article_id}/analyze"]
 
 
 def test_session_acceptee():

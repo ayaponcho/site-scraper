@@ -791,6 +791,11 @@ def update_article_analysis_key_points(article_id: int, key_points: dict) -> dic
     return result
 
 
+def _page_disparue(warnings: list) -> bool:
+    """410 Gone : l'offre n'existe plus, l'article doit être retiré."""
+    return any("HTTP 410" in str(w) for w in warnings)
+
+
 async def analyze_article(
     article_id: int,
     persist: bool = True,
@@ -841,6 +846,22 @@ async def analyze_article(
                 "warnings": [f"Impossible de recharger la page : {exc}"],
             }
         page_warnings = list(payload.get("warnings") or [])
+        if _page_disparue(page_warnings):
+            supprimer_articles(int(article["site_id"]), [article_id])
+            return {
+                "article_id": article_id,
+                "url": article["url"],
+                "analyzed_at": analyzed_at,
+                "persisted": False,
+                "http_status": 410,
+                "fields": [],
+                "dates_found": [],
+                "sections": [],
+                "tags": [],
+                "warnings": page_warnings,
+                "key_points": None,
+                "supprime": True,
+            }
         fetch_failed = any("Impossible de charger" in str(w) or "Impossible de recharger" in str(w) for w in page_warnings)
         if fetch_failed and stored_insights:
             warnings.extend(page_warnings)
@@ -903,6 +924,7 @@ async def analyze_article(
         "tags": tags or key_points.get("tags") or [],
         "warnings": warnings,
         "key_points": key_points,
+        "supprime": False,
     }
 
     if persist and (

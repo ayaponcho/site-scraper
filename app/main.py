@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from app.auth import exiger_session
 from app.config import settings
 from app.db import check_db
-from app.routes import articles, cron as cron_routes, extension_urls, sites, url_analyze
+from app.routes import articles, cron as cron_routes, extension_urls, internal, sites, url_analyze
 from app.scrape_errors import rethrow_as_http
 from app import extension_urls as collecte
 from app import filtre_titre
@@ -21,7 +21,7 @@ from app import analyse_manuelle
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.34"
+APP_VERSION = "0.3.36"
 
 
 @asynccontextmanager
@@ -103,6 +103,8 @@ app.include_router(articles.router, prefix="/v1", dependencies=SESSION)
 app.include_router(extension_urls.router, prefix="/v1", dependencies=SESSION)
 app.include_router(url_analyze.router, prefix="/v1", dependencies=SESSION)
 app.include_router(cron_routes.router, prefix="/v1", dependencies=SESSION)
+# Secret partagé, pas de session : le backend relit les offres même si l'onglet est fermé.
+app.include_router(internal.router, prefix="/v1")
 
 
 @app.get("/health")

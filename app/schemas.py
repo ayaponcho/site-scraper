@@ -318,3 +318,4 @@ class ArticleAnalysisOut(BaseModel):
     tags: list[str]
     warnings: list[str]
     key_points: dict[str, Any] | None = None
+    supprime: bool = False
