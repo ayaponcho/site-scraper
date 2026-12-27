@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg2.extras
 
-from app import analyse_manuelle, fiches_mission, filtre_titre, source_refusee
+from app import alert_email as emails_offres, analyse_manuelle, fiches_mission, filtre_titre, source_refusee
 from app.db import db_cursor
 from app.scrapers.analyze import analyze_article_page
 from app.llm_key_points import extract_key_points, normalize_key_points
@@ -67,6 +67,8 @@ def _row_to_site(row: dict) -> dict:
         "alert_email": row.get("alert_email") or None,
         # Le site a répondu 403 : voir app/source_refusee.py.
         "refused_at": row.get("refused_at"),
+        # L'offre n'est plus disponible : voir app/offre_terminee.py.
+        "closed_at": row.get("closed_at"),
         # Analyse « manuel » : raison, et depuis quand. Voir app/analyse_manuelle.py.
         "manual_reason": row.get("manual_reason") or None,
         "manual_since": row.get("manual_since"),
@@ -208,6 +210,8 @@ def update_site(site_id: int, fields: dict) -> dict | None:
     )
     if next_type == "rss" and not next_kw:
         raise ValueError("Au moins un mot-clé est obligatoire pour un flux RSS")
+    if next_type == emails_offres.TYPE and not updates.get("alert_email", current.get("alert_email")):
+        raise ValueError(emails_offres.ADRESSE_REQUISE)
     if next_type == france_travail.TYPE and ("url" in updates or "scraper_type" in updates):
         france_travail.parametres_api(updates.get("url", current["url"]))
 
@@ -276,7 +280,7 @@ def list_articles(
     elif has_analysis is False:
         clauses.append("a.analysis_json IS NULL")
 
-    if scraper_type in ("generic", "gartner", "rss", france_travail.TYPE):
+    if scraper_type in ("generic", "gartner", "rss", france_travail.TYPE, emails_offres.TYPE):
         clauses.append("s.scraper_type = %s")
         params.append(scraper_type)
 
@@ -542,6 +546,7 @@ async def scrape_site(site_id: int, fetch_insights: bool = True) -> dict:
     site = get_site(site_id)
     if not site:
         raise ValueError("Site not found")
+    emails_offres.refuser_si_email(site)
     # collective.work… : bloqué depuis le serveur, la page se relit à la main.
     refuser_si_manuelle(site["url"])
     source_refusee.refuser_si_bloquee(site)
@@ -950,7 +955,7 @@ async def analyze_article(
 
 async def scrape_all_enabled(fetch_insights: bool = True) -> list[dict]:
     with db_cursor() as cur:
-        cur.execute("SELECT * FROM scraper_sites WHERE enabled = true ORDER BY id")
+        cur.execute(f"SELECT s.* FROM scraper_sites s WHERE s.enabled AND {emails_offres.SQL_PAS_EMAIL} ORDER BY s.id")
         sites = cur.fetchall()
 
     results = []

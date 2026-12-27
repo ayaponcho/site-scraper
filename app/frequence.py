@@ -25,6 +25,7 @@ from app.scrapers import france_travail
 from app.scrapers.linkedin_post import is_linkedin_post
 from app.analyse_manuelle import SQL_PAS_EN_MANUEL
 from app.source_refusee import SQL_PAS_REFUSEE
+from app.alert_email import SQL_PAS_EMAIL
 from app.sources_manuelles import SQL_PAS_MANUELLE
 
 logger = logging.getLogger(__name__)
@@ -142,7 +143,7 @@ def _sources() -> list[dict]:
                    f.creneau, f.debut, f.fin, f.ok, f.erreur, f.nouveaux, f.auteur
             FROM scraper_sites s
             LEFT JOIN scraper_frequences f ON f.site_id = s.id
-            WHERE s.enabled AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE} AND {SQL_PAS_EN_MANUEL}
+            WHERE s.enabled AND {SQL_PAS_MANUELLE} AND {SQL_PAS_REFUSEE} AND {SQL_PAS_EN_MANUEL} AND {SQL_PAS_EMAIL}
             ORDER BY s.name
             """
         )

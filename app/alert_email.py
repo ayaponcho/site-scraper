@@ -5,9 +5,26 @@ from __future__ import annotations
 import logging
 import re
 
+from fastapi import HTTPException
+
 from app.db import db_cursor
 
 logger = logging.getLogger(__name__)
+
+# Source sans page à lire : ses offres n'arrivent que par email, relevées par le backend chaque jour à 9 h (Maurice).
+TYPE = "email"
+# Filtre SQL des passages automatiques : la source se scrape par URL.
+SQL_PAS_EMAIL = f"s.scraper_type <> '{TYPE}'"
+ADRESSE_REQUISE = "Au moins une adresse qui envoie les offres est obligatoire pour une source Email"
+
+
+def refuser_si_email(site: dict) -> None:
+    """409 sans appeler le site : l'URL d'une source Email ne sert qu'à reconnaître les liens de ses offres."""
+    if site.get("scraper_type") == TYPE:
+        raise HTTPException(
+            status_code=409,
+            detail=f"« {site['name']} » est une source Email : ses offres sont lues dans les emails reçus, pas par URL.",
+        )
 
 COLONNE_SQL = """
 ALTER TABLE public.scraper_sites

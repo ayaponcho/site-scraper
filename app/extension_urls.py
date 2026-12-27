@@ -91,12 +91,15 @@ def _resume(offre: OffreLue) -> str | None:
     return "\n\n".join(bloc for bloc in (faits, offre.need) if bloc) or None
 
 
-def mark_read(url: str, site_id: int | None = None, offre: OffreLue | None = None) -> dict:
+def mark_read(url: str, site_id: int | None = None, offre: OffreLue | None = None, expiree: bool = False) -> dict:
     """Page enregistrée par l'extension : elle sort de la liste et ses sources deviennent « Traitée ».
 
     Une source en analyse « manuel » (email des sources à traiter à la main) ou refusée (403) quitte cet état.
     Avec une offre, son contenu devient l'article de la source, ajoutée si elle manque.
+    `expiree` : la page dit que l'offre n'est plus disponible, ses sources deviennent « Terminée ». Rien n'est ajouté.
     """
+    if expiree:
+        offre = None
     key = page_key(url)
     source_ajoutee = False
     with db_cursor() as cur:
@@ -118,10 +121,11 @@ def mark_read(url: str, site_id: int | None = None, offre: OffreLue | None = Non
             """
             UPDATE scraper_sites
                SET last_scraped_at = NOW(), updated_at = NOW(),
-                   manual_reason = NULL, manual_since = NULL, refused_at = NULL
+                   manual_reason = NULL, manual_since = NULL, refused_at = NULL,
+                   closed_at = CASE WHEN %s THEN COALESCE(closed_at, NOW()) END
              WHERE id = ANY(%s)
             """,
-            (site_ids,),
+            (expiree, site_ids),
         )
     if offre:
         # L'adresse de la source, pas celle de la page : un second clic retrouve le même article.

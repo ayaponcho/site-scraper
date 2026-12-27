@@ -24,6 +24,11 @@ def raise_if_db_error(exc: Exception) -> None:
             status_code=503,
             detail=f"Tables scraper manquantes en base. {_MIGRATION_HINT}",
         ) from exc
+    if isinstance(exc, psycopg2.errors.UniqueViolation):
+        raise HTTPException(
+            status_code=409,
+            detail="Une source existe déjà avec cette URL : modifiez-la dans ses réglages, ou donnez une autre URL.",
+        ) from exc
     if isinstance(exc, psycopg2.ProgrammingError):
         msg = str(exc).lower()
         if "scraper_sites" in msg or "scraper_articles" in msg or "does not exist" in msg:

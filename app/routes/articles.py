@@ -20,7 +20,7 @@ def get_articles(
     q: str | None = Query(default=None, description="Recherche titre / insights / URL"),
     keyword: str | None = Query(default=None, description="Mot-clé dans titre ou insights"),
     has_analysis: bool | None = Query(default=None),
-    scraper_type: str | None = Query(default=None, description="generic | gartner | rss | francetravail"),
+    scraper_type: str | None = Query(default=None, description="generic | gartner | rss | francetravail | email"),
     since_hours: int | None = Query(default=None, ge=1, le=24 * 90),
 ):
     try:

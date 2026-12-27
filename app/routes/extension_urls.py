@@ -27,7 +27,7 @@ def post_url(body: ExtensionUrlCreate):
 @router.post("/read")
 def post_read(body: ExtensionUrlRead):
     try:
-        return extension_urls.mark_read(str(body.url), body.site_id, body.offer)
+        return extension_urls.mark_read(str(body.url), body.site_id, body.offer, body.expired)
     except Exception as exc:
         raise_if_db_error(exc)
 

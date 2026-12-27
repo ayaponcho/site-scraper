@@ -80,7 +80,7 @@ def test_page_enregistree_traite_la_source(monkeypatch):
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
     r = client.post("/v1/extension-urls/read", json={"url": "https://www.collective.work/jobs/fr/dev?utm=1"})
     assert r.json()["site_ids"] == [40]
-    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [([40],), ([7],)]
+    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [(False, [40]), ([7],)]
     # Une source en analyse « manuel » ou refusée quitte cet état pour afficher « Traitée ».
     maj = next(sql for sql, _ in requetes if sql.lstrip().startswith("UPDATE scraper_sites"))
     assert "manual_reason = NULL" in maj and "refused_at = NULL" in maj and "last_scraped_at = NOW()" in maj
@@ -89,7 +89,26 @@ def test_page_enregistree_traite_la_source(monkeypatch):
     requetes.clear()
     r = client.post("/v1/extension-urls/read", json={"url": "https://autre.example/nouvelle", "site_id": 41})
     assert r.json()["site_ids"] == [41]
-    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [([41],), ([8],)]
+    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [(False, [41]), ([8],)]
+
+    # « Cette offre n'est plus disponible » : la source passe à « Terminée », sans article même si une offre est jointe.
+    requetes.clear()
+    r = client.post("/v1/extension-urls/read", json={"url": "https://autre.example/", "expired": True, "offer": OFFRE})
+    assert r.json() == {"site_ids": [41], "article": False, "source_added": False}
+    assert [p for sql, p in requetes if sql.lstrip().startswith("UPDATE")] == [(True, [41]), ([8],)]
+
+
+def test_offre_expiree_sans_source_n_en_cree_pas(monkeypatch):
+    class Curseur:
+        def execute(self, sql, params=None):
+            assert "INSERT" not in sql
+
+        def fetchall(self):
+            return []
+
+    monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
+    r = client.post("/v1/extension-urls/read", json={"url": "https://a.example/1", "expired": True, "offer": OFFRE})
+    assert r.json()["site_ids"] == []
 
 
 def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):
@@ -106,7 +125,7 @@ def test_source_traitee_meme_sans_la_table_de_collecte(monkeypatch):
 
     monkeypatch.setattr(extension_urls, "db_cursor", lambda: nullcontext(Curseur()))
     assert extension_urls.mark_read("https://www.collective.work/jobs/fr/dev")["site_ids"] == [40]
-    assert requetes[-1][1] == ([40],)
+    assert requetes[-1][1] == (False, [40])
 
 
 def test_l_api_demarre_meme_sans_base(monkeypatch):

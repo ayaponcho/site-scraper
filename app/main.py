@@ -17,11 +17,11 @@ from app import cron, service
 from app import url_recherche
 from app import alert_email
 from app import source_refusee
-from app import analyse_manuelle
+from app import analyse_manuelle, offre_terminee
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.38"
+APP_VERSION = "0.3.39"
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ async def lifespan(_: FastAPI):
     alert_email.ensure_column()
     source_refusee.ensure_column()
     analyse_manuelle.ensure_column()
+    offre_terminee.ensure_column()
     frequence.ensure_tables()
     cron.demarrer()
     frequence.demarrer()

@@ -2,6 +2,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal
 
+from app.alert_email import ADRESSE_REQUISE as _ADRESSE_REQUISE, TYPE as _TYPE_EMAIL
 from app.alert_email import valider as _valider_alert_email
 from app.filtre_titre import termes as _termes_filtre
 from app.frequence import valider as _valider_frequence
@@ -9,7 +10,7 @@ from app.url_recherche import valider as _valider_url_recherche
 from pydantic import BaseModel, Field, HttpUrl, ValidationInfo, field_validator, model_validator
 
 
-ScraperType = Literal["generic", "gartner", "rss", "francetravail"]
+ScraperType = Literal["generic", "gartner", "rss", "francetravail", "email"]
 KeywordsMode = Literal["any", "all"]
 
 
@@ -90,6 +91,8 @@ class SiteCreate(BaseModel):
         self.keywords = _clean_keywords(self.keywords)
         if self.scraper_type == "rss" and not self.keywords:
             raise ValueError("Au moins un mot-clé est obligatoire pour un flux RSS")
+        if self.scraper_type == _TYPE_EMAIL and not self.alert_email:
+            raise ValueError(_ADRESSE_REQUISE)
         return self
 
 
@@ -126,6 +129,8 @@ class ExtensionUrlRead(BaseModel):
     site_id: int | None = None
     # Absente pour une liste d'offres ou une page entreprise.
     offer: OffreLue | None = None
+    # La page dit que l'offre n'est plus disponible : la source passe à « Terminée ».
+    expired: bool = False
 
 
 class SiteUpdate(BaseModel):
@@ -210,6 +215,8 @@ class SiteOut(BaseModel):
     update_frequency: dict | None = None
     # Le site a répondu 403 : plus de relance tant que l'URL de recherche n'est pas renseignée.
     refused_at: datetime | None = None
+    # L'offre n'est plus disponible (app/offre_terminee.py).
+    closed_at: datetime | None = None
     # Analyse « manuel » : à relire à la main (lien sans texte, post sans offre…). Plus de passage automatique.
     manual_reason: str | None = None
     manual_since: datetime | None = None
