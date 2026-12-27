@@ -56,6 +56,9 @@ Pages :
 ## Types de scraper
 
 - **gartner** — sélecteurs orientés gartner.com (fallback générique)
+- **francetravail** — API « Offres d'emploi v2 » de francetravail.io, un seul passage automatique par jour (6 h, Maurice).
+  URL de la source : une recherche `https://candidat.francetravail.fr/offres/recherche?motsCles=…&lieux=75D`.
+  Demande `FRANCE_TRAVAIL_CLIENT_ID` et `FRANCE_TRAVAIL_CLIENT_SECRET`
 - **generic** — liens d’articles détectés par heuristiques URL + titres
 
 > Note : certains sites (dont Gartner) peuvent bloquer les requêtes HTTP simples. Pour la prod, prévoir Playwright headless dans un profil Docker séparé.

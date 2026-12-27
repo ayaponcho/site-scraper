@@ -9,6 +9,7 @@ from app.db import db_cursor
 from app.scrapers.analyze import analyze_article_page
 from app.llm_key_points import extract_key_points, normalize_key_points
 from app.scrapers.base import ScrapedArticle
+from app.scrapers import france_travail
 from app.scrapers.gartner import scrape_gartner_listing
 from app.scrapers.generic import scrape_generic_listing
 from app.scrapers.linkedin_links import cle_url, nom_source
@@ -120,6 +121,8 @@ def create_site(
     kw = _normalize_keywords(keywords)
     if scraper_type == "rss" and not kw:
         raise ValueError("Au moins un mot-clé est obligatoire pour un flux RSS")
+    if scraper_type == france_travail.TYPE:
+        france_travail.parametres_api(url)  # ValueError : filtre inconnu ou recherche sans critère
     mode = keywords_mode if keywords_mode in ("any", "all") else "any"
 
     colonnes = ["name", "url", "scraper_type", "enabled", "keywords", "keywords_mode", "title_filter"]
@@ -205,6 +208,8 @@ def update_site(site_id: int, fields: dict) -> dict | None:
     )
     if next_type == "rss" and not next_kw:
         raise ValueError("Au moins un mot-clé est obligatoire pour un flux RSS")
+    if next_type == france_travail.TYPE and ("url" in updates or "scraper_type" in updates):
+        france_travail.parametres_api(updates.get("url", current["url"]))
 
     set_clause = ", ".join(f"{key} = %({key})s" for key in updates)
     updates["id"] = site_id
@@ -271,7 +276,7 @@ def list_articles(
     elif has_analysis is False:
         clauses.append("a.analysis_json IS NULL")
 
-    if scraper_type in ("generic", "gartner", "rss"):
+    if scraper_type in ("generic", "gartner", "rss", france_travail.TYPE):
         clauses.append("s.scraper_type = %s")
         params.append(scraper_type)
 
@@ -343,6 +348,10 @@ async def _scrape_site_listing(site: dict, fetch_insights: bool) -> list[Scraped
         )
     # Filtre de titre (pages carrières) : appliqué avant d'ouvrir chaque lien.
     filtre = filtre_titre.termes(site.get("title_filter"))
+    if scraper_type == france_travail.TYPE:
+        return await france_travail.scrape_france_travail(
+            list_url, garder=lambda titre: filtre_titre.titre_retenu(titre, filtre)
+        )
     if scraper_type == "gartner" or "gartner.com" in list_url:
         articles = await scrape_gartner_listing(list_url, fetch_insights=fetch_insights)
         return [a for a in articles if filtre_titre.titre_retenu(a.title, filtre)] if filtre else articles

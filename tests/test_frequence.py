@@ -90,7 +90,7 @@ def test_colonne_reglage_et_etat(monkeypatch):
         CREATE TABLE scraper_sites (
           id SERIAL PRIMARY KEY, name TEXT, url TEXT UNIQUE, scraper_type TEXT, enabled BOOLEAN,
           keywords JSONB DEFAULT '[]', keywords_mode TEXT DEFAULT 'any', parent_site_id INT,
-          title_filter JSONB NOT NULL DEFAULT '[]',
+          title_filter JSONB NOT NULL DEFAULT '[]', refused_at TIMESTAMPTZ, manual_reason TEXT,
           last_scraped_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ)
         """
     )

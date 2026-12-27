@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     backend_interne_url: str = ""
     # Secret partagé avec le backend (header X-Cron-Secret), lu dans le même ../.env.
     linkedin_publish_cron_secret: str = ""
+    # Application francetravail.io abonnée à « Offres d'emploi v2 » (app/scrapers/france_travail.py).
+    france_travail_client_id: str = ""
+    france_travail_client_secret: str = ""
 
     class Config:
         env_file = ".env"

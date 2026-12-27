@@ -6,7 +6,10 @@ Une fréquence se lit à l'heure de Maurice (UTC+4, comme le passage quotidien) 
 - ``{"mode": "aucune"}`` : jamais de mise à jour automatique.
 
 Colonne vide : la fréquence par défaut. Une page carrières (mots-clés « recrutement » et « interne ») est mise
-à jour chaque mardi à 6 h ; les autres sources n'en ont pas (bouton « Scraper » ou passage quotidien).
+à jour chaque mardi à 6 h, une recherche France Travail chaque jour à 6 h ; les autres sources n'en ont pas (bouton « Scraper » ou passage quotidien).
+
+Une source France Travail passe une seule fois par jour : pas de mise à jour automatique si elle a déjà été lue ce
+jour-là (heure de Maurice), et le passage quotidien général l'ignore.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from datetime import date, datetime, time, timedelta
 
 from app import cron, service
 from app.db import db_cursor
+from app.scrapers import france_travail
 from app.scrapers.linkedin_post import is_linkedin_post
 from app.analyse_manuelle import SQL_PAS_EN_MANUEL
 from app.source_refusee import SQL_PAS_REFUSEE
@@ -27,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 NOM = "Veille — mises à jour planifiées des sources"
 DEFAUT_PAGE_CARRIERES = {"mode": "hebdomadaire", "jours": [2], "heure": "06:00"}
+DEFAUT_FRANCE_TRAVAIL = {"mode": "quotidienne", "heure": "06:00"}
 MOTS_CLES_PAGE_CARRIERES = ("recrutement", "interne")
 PAUSE_SECONDES = 60
 
@@ -86,12 +91,14 @@ def est_page_carrieres(keywords) -> bool:
     return all(m in mots for m in MOTS_CLES_PAGE_CARRIERES)
 
 
-def effective(frequence, keywords) -> dict | None:
+def effective(frequence, keywords, scraper_type: str | None = None) -> dict | None:
     """Fréquence appliquée : celle de la source, sinon le défaut. None : pas de mise à jour automatique."""
     try:
         propre = valider(frequence)
     except ValueError:
         propre = None
+    if propre is None and scraper_type == france_travail.TYPE:
+        return dict(DEFAUT_FRANCE_TRAVAIL)
     if propre is None:
         return dict(DEFAUT_PAGE_CARRIERES) if est_page_carrieres(keywords) else None
     return None if propre["mode"] == "aucune" else propre
@@ -131,7 +138,7 @@ def _sources() -> list[dict]:
     with db_cursor() as cur:
         cur.execute(
             f"""
-            SELECT s.id, s.name, s.url, s.keywords, s.update_frequency, s.created_at, s.last_scraped_at,
+            SELECT s.id, s.name, s.url, s.scraper_type, s.keywords, s.update_frequency, s.created_at, s.last_scraped_at,
                    f.creneau, f.debut, f.fin, f.ok, f.erreur, f.nouveaux, f.auteur
             FROM scraper_sites s
             LEFT JOIN scraper_frequences f ON f.site_id = s.id
@@ -145,15 +152,25 @@ def _sources() -> list[dict]:
 def a_scraper(source: dict, maintenant: datetime) -> datetime | None:
     """Créneau à rattraper, ou None. Une source ajoutée, ou déjà scrapée (bouton, passage quotidien) après le
     dernier créneau attend le suivant : pas de rafale de rattrapage au déploiement."""
-    frequence = effective(source.get("update_frequency"), source.get("keywords"))
+    frequence = effective(source.get("update_frequency"), source.get("keywords"), source.get("scraper_type"))
     if not frequence:
         return None
     creneau = dernier_creneau(frequence, maintenant)
+    if source.get("scraper_type") == france_travail.TYPE and _deja_lue_ce_jour(source, maintenant):
+        return None
     reference = max(d for d in (source.get("creneau"), source.get("last_scraped_at"), source["created_at"]) if d)
     return creneau if creneau > reference else None
 
 
-def _noter(site_id: int, creneau: datetime, resultat: dict | None) -> None:
+def _deja_lue_ce_jour(source: dict, maintenant: datetime) -> bool:
+    """Passage automatique lancé (même en échec) ou scrape réussi le même jour, à l'heure de Maurice."""
+    jour = maintenant.astimezone(cron.MAURICE).date()
+    lectures = (source.get("debut"), source.get("last_scraped_at"))
+    return any(d.astimezone(cron.MAURICE).date() == jour for d in lectures if d)
+
+
+def _noter(site_id: int, creneau: datetime, resultat: dict | None) -> bool:
+    """Au début (`resultat` None), réserve le créneau : faux si un autre processus l'a déjà pris."""
     with db_cursor() as cur:
         if resultat is None:
             cur.execute(
@@ -162,9 +179,12 @@ def _noter(site_id: int, creneau: datetime, resultat: dict | None) -> None:
                 VALUES (%s, %s, now(), NULL, NULL, NULL, 0, NULL)
                 ON CONFLICT (site_id) DO UPDATE SET creneau = EXCLUDED.creneau, debut = now(), fin = NULL,
                   ok = NULL, erreur = NULL, nouveaux = 0, auteur = NULL
+                WHERE scraper_frequences.creneau < EXCLUDED.creneau
+                RETURNING site_id
                 """,
                 (site_id, creneau),
             )
+            return cur.fetchone() is not None
         else:
             cur.execute(
                 """
@@ -173,11 +193,13 @@ def _noter(site_id: int, creneau: datetime, resultat: dict | None) -> None:
                 """,
                 (resultat["ok"], resultat["erreur"], resultat["nouveaux"], resultat["auteur"], site_id),
             )
+            return True
 
 
 async def _scraper(source: dict, creneau: datetime) -> None:
     """Même traitement que le bouton « Scraper » d'une source. Le créneau est noté avant : pas de boucle sur un échec."""
-    _noter(source["id"], creneau, None)
+    if not _noter(source["id"], creneau, None):
+        return
     resultat = {"ok": False, "erreur": None, "nouveaux": 0, "auteur": None}
     try:
         r = await asyncio.wait_for(service.scrape_site(source["id"]), cron.DELAI_MAX_SOURCE)
@@ -216,7 +238,7 @@ def etat(maintenant: datetime | None = None) -> dict:
     maintenant = maintenant or cron._maintenant()
     sources = []
     for s in _sources():
-        frequence = effective(s.get("update_frequency"), s.get("keywords"))
+        frequence = effective(s.get("update_frequency"), s.get("keywords"), s.get("scraper_type"))
         if not frequence:
             continue
         dernier = None

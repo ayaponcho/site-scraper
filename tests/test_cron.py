@@ -69,6 +69,7 @@ def base(monkeypatch):
         CREATE TABLE scraper_sites (
           id SERIAL PRIMARY KEY, name TEXT, url TEXT, enabled BOOLEAN DEFAULT true,
           last_scraped_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(),
+          scraper_type TEXT NOT NULL DEFAULT 'generic', refused_at TIMESTAMPTZ, manual_reason TEXT,
           keywords JSONB NOT NULL DEFAULT '[]'::jsonb)
         """
     )
