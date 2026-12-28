@@ -188,4 +188,4 @@ def test_passage_general_ignore_france_travail(monkeypatch):
 
     monkeypatch.setattr(cron, "db_cursor", Curseur)
     cron._choisir()
-    assert "s.scraper_type <> 'francetravail'" in requetes[0]
+    assert "s.scraper_type NOT IN ('francetravail', 'boamp')" in requetes[0]

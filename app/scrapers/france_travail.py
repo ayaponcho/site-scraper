@@ -24,8 +24,6 @@ from app.scrapers.base import ScrapedArticle
 logger = logging.getLogger(__name__)
 
 TYPE = "francetravail"
-# Filtre SQL du passage quotidien général : ces sources ont leur propre passage, un seul par jour (app/frequence.py).
-SQL_PAS_FRANCE_TRAVAIL = f"s.scraper_type <> '{TYPE}'"
 
 URL_TOKEN = "https://entreprise.francetravail.fr/connexion/oauth2/access_token"
 URL_RECHERCHE = "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"

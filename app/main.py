@@ -21,7 +21,7 @@ from app import analyse_manuelle, offre_terminee
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.39"
+APP_VERSION = "0.3.40"
 
 
 @asynccontextmanager

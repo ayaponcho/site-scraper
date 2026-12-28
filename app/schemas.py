@@ -10,7 +10,7 @@ from app.url_recherche import valider as _valider_url_recherche
 from pydantic import BaseModel, Field, HttpUrl, ValidationInfo, field_validator, model_validator
 
 
-ScraperType = Literal["generic", "gartner", "rss", "francetravail", "email"]
+ScraperType = Literal["generic", "gartner", "rss", "francetravail", "boamp", "email"]
 KeywordsMode = Literal["any", "all"]
 
 

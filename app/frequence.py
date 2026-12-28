@@ -6,9 +6,9 @@ Une fréquence se lit à l'heure de Maurice (UTC+4, comme le passage quotidien) 
 - ``{"mode": "aucune"}`` : jamais de mise à jour automatique.
 
 Colonne vide : la fréquence par défaut. Une page carrières (mots-clés « recrutement » et « interne ») est mise
-à jour chaque mardi à 6 h, une recherche France Travail chaque jour à 6 h ; les autres sources n'en ont pas (bouton « Scraper » ou passage quotidien).
+à jour chaque mardi à 6 h, une recherche France Travail ou BOAMP chaque jour à 6 h ; les autres sources n'en ont pas (bouton « Scraper » ou passage quotidien).
 
-Une source France Travail passe une seule fois par jour : pas de mise à jour automatique si elle a déjà été lue ce
+Une source lue par une API (app/scrapers/sources_api.py) passe une seule fois par jour : pas de mise à jour automatique si elle a déjà été lue ce
 jour-là (heure de Maurice), et le passage quotidien général l'ignore.
 """
 
@@ -21,7 +21,7 @@ from datetime import date, datetime, time, timedelta
 
 from app import cron, service
 from app.db import db_cursor
-from app.scrapers import france_travail
+from app.scrapers import sources_api
 from app.scrapers.linkedin_post import is_linkedin_post
 from app.analyse_manuelle import SQL_PAS_EN_MANUEL
 from app.source_refusee import SQL_PAS_REFUSEE
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 NOM = "Veille — mises à jour planifiées des sources"
 DEFAUT_PAGE_CARRIERES = {"mode": "hebdomadaire", "jours": [2], "heure": "06:00"}
-DEFAUT_FRANCE_TRAVAIL = {"mode": "quotidienne", "heure": "06:00"}
+DEFAUT_API = {"mode": "quotidienne", "heure": "06:00"}
 MOTS_CLES_PAGE_CARRIERES = ("recrutement", "interne")
 PAUSE_SECONDES = 60
 
@@ -98,8 +98,8 @@ def effective(frequence, keywords, scraper_type: str | None = None) -> dict | No
         propre = valider(frequence)
     except ValueError:
         propre = None
-    if propre is None and scraper_type == france_travail.TYPE:
-        return dict(DEFAUT_FRANCE_TRAVAIL)
+    if propre is None and scraper_type in sources_api.TYPES:
+        return dict(DEFAUT_API)
     if propre is None:
         return dict(DEFAUT_PAGE_CARRIERES) if est_page_carrieres(keywords) else None
     return None if propre["mode"] == "aucune" else propre
@@ -157,7 +157,7 @@ def a_scraper(source: dict, maintenant: datetime) -> datetime | None:
     if not frequence:
         return None
     creneau = dernier_creneau(frequence, maintenant)
-    if source.get("scraper_type") == france_travail.TYPE and _deja_lue_ce_jour(source, maintenant):
+    if source.get("scraper_type") in sources_api.TYPES and _deja_lue_ce_jour(source, maintenant):
         return None
     reference = max(d for d in (source.get("creneau"), source.get("last_scraped_at"), source["created_at"]) if d)
     return creneau if creneau > reference else None

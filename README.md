@@ -59,6 +59,9 @@ Pages :
 - **francetravail** — API « Offres d'emploi v2 » de francetravail.io, un seul passage automatique par jour (6 h, Maurice).
   URL de la source : une recherche `https://candidat.francetravail.fr/offres/recherche?motsCles=…&lieux=75D`.
   Demande `FRANCE_TRAVAIL_CLIENT_ID` et `FRANCE_TRAVAIL_CLIENT_SECRET`
+- **boamp** — avis de marchés publics, API ouverte du BOAMP (sans clé), un seul passage automatique par jour (6 h, Maurice).
+  URL de la source : une recherche `https://www.boamp.fr/pages/recherche/?refine.type_avis=1&refine.dc=163&motsCles=CRM`
+  (`refine.type_avis` : 1 = avis de marché, 6 = résultats ; `motsCles` : termes cherchés en plus dans l'objet).
 - **email** — aucune page lue : les offres arrivent des adresses `alert_email` (obligatoires), relevées par le backend
   chaque jour à 9 h (Maurice). Jamais scrapée, ni à la main ni par un passage. L'URL sert à reconnaître les liens des offres
 - **generic** — liens d’articles détectés par heuristiques URL + titres
