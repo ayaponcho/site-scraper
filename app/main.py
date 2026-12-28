@@ -15,13 +15,13 @@ from app import filtre_titre
 from app import frequence
 from app import cron, service
 from app import url_recherche
-from app import alert_email
+from app import alert_email, sources_boamp
 from app import source_refusee
 from app import analyse_manuelle, offre_terminee
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.3.40"
+APP_VERSION = "0.3.41"
 
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ async def lifespan(_: FastAPI):
     analyse_manuelle.ensure_column()
     offre_terminee.ensure_column()
     frequence.ensure_tables()
+    sources_boamp.ajouter()
     cron.demarrer()
     frequence.demarrer()
     yield
@@ -110,7 +111,7 @@ app.include_router(internal.router, prefix="/v1")
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "database": check_db(), "collecte": collecte.table_ready(), "version": APP_VERSION}
+    return {"status": "ok", "database": check_db(), "collecte": collecte.table_ready(), "version": APP_VERSION, "boamp": sources_boamp.etat()}
 
 
 @app.post("/v1/scrape-all", dependencies=SESSION)
