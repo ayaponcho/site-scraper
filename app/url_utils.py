@@ -29,6 +29,11 @@ def page_key(url: str) -> str:
     if host == "linkedin.com" and re.match(r"^/(posts|feed/update)/.", path):
         ident = re.search(r"(?:activity|ugcPost|share)[-:](\d{10,})", path, re.IGNORECASE)
         return f"{host}/post/{ident.group(1) if ident else path.rstrip('/').lower()}"
+    # Cadremploi : toutes les offres ont le même chemin, seul `offreId` les distingue.
+    if re.search(r"(^|\.)cadremploi\.fr$", host) and re.search(r"/detail_offre/?$", path, re.IGNORECASE):
+        offre_id = re.search(r"(?:^|&)offreId=(\d+)(?:&|$)", parsed.query, re.IGNORECASE)
+        if offre_id:
+            return f"{host}/emploi/detail_offre?offreId={offre_id[1]}"
     # Une liste ou une recherche n'est la même page qu'avec les mêmes paramètres.
-    liste = re.search(r"/(search|search-results|matches)\b", path)
+    liste = re.search(r"/(search|search-results|matches|liste_offres)\b", path)
     return host + path.rstrip("/") + (f"?{parsed.query}" if liste and parsed.query else "")

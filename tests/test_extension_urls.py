@@ -45,6 +45,9 @@ def test_marque_lue(monkeypatch):
         ("https://fr.linkedin.com/jobs/view/dev-python-at-acme-4012", "https://www.linkedin.com/jobs/view/4012/?trk=x", True),
         ("https://www.collective.work/jobs/fr/dev-v3i2", "https://www.collective.work/jobs/fr/dev-v3i3", False),
         ("https://www.linkedin.com/jobs/search/?keywords=a", "https://www.linkedin.com/jobs/search/?keywords=b", False),
+        ("https://www.cadremploi.fr/emploi/detail_offre?offreId=156", "https://cadremploi.fr/emploi/detail_offre?utm_source=x&offreId=156", True),
+        ("https://www.cadremploi.fr/emploi/detail_offre?offreId=156", "https://www.cadremploi.fr/emploi/detail_offre?offreId=157", False),
+        ("https://www.cadremploi.fr/emploi/liste_offres?tyc=7", "https://www.cadremploi.fr/emploi/liste_offres?tyc=8", False),
         ("https://notlinkedin.com/jobs/view/4012", "https://www.linkedin.com/jobs/view/4012", False),
         (
             "https://www.linkedin.com/posts/venturatiago_wnqfamily-share-7539625693828145152-Z1tQ",
